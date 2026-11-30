@@ -272,9 +272,9 @@ export function GuestChatPage() {
     onError: (error: any) => {
       localStorage.removeItem("suggestion_used_guest_new");
       const statusCode = error.response?.status || error.response?.data?.code;
-      let errorMessage = extractErrorMessage(error, "Failed to create thread");
-      if (statusCode === 500) {
-        errorMessage = "Service currently not working. Please check again after sometime.";
+      let errorMessage = extractErrorMessage(error, "Please try again later");
+      if (statusCode === 500 || statusCode === 502 || statusCode === 504) {
+        errorMessage = "Please try again later";
       }
       toast.error(errorMessage);
       setIsLoading(false);

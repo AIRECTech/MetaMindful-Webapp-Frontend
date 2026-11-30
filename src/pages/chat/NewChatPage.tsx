@@ -153,9 +153,9 @@ export function NewChatPage() {
       const statusCode = error.response?.status || error.response?.data?.code;
       const isInternalError = statusCode === 500;
       
-      let errorMessage = extractErrorMessage(error, "Failed to create thread");
-      if (isInternalError) {
-        errorMessage = "Service currently not working. Please check again after sometime.";
+      let errorMessage = extractErrorMessage(error, "Please try again later");
+      if (isInternalError || statusCode === 502 || statusCode === 504) {
+        errorMessage = "Please try again later";
       }
 
       setMessages([

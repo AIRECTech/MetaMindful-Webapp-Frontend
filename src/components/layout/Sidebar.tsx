@@ -250,7 +250,8 @@ export function Sidebar() {
           <button
             onClick={() => {
               if (isGuest) {
-                navigate("/guest");
+                setSignupPopupText("Sign up to create a new thread");
+                setShowSignupPopup(true);
               } else {
                 navigate("/user/chat/new");
               }
@@ -471,8 +472,8 @@ export function Sidebar() {
           setShowSignupPopup(false);
           setSignupPopupText(undefined);
         }}
-        currentThreadId={signupPopupText ? undefined : (currentThreadId || undefined)}
-        buttonText={signupPopupText}
+        currentThreadId={currentThreadId || undefined}
+        subtitle={signupPopupText}
         onSwitchToLogin={() => {
           setShowSignupPopup(false);
           setShowLoginPopup(true);

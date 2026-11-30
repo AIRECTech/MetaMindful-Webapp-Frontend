@@ -16,10 +16,11 @@ interface SignupPopupProps {
   onSwitchToLogin?: () => void;
   unclosable?: boolean;
   buttonText?: string;
+  subtitle?: string;
   autoSend?: boolean;
 }
 
-export function SignupPopup({ isOpen, onClose, currentThreadId, onSuccess, onSwitchToLogin, unclosable = false, buttonText = "Sign up", autoSend = false }: SignupPopupProps) {
+export function SignupPopup({ isOpen, onClose, currentThreadId, onSuccess, onSwitchToLogin, unclosable = false, buttonText = "Sign up", subtitle = "Choose a sign up method", autoSend = false }: SignupPopupProps) {
   const navigate = useNavigate();
   const [formData, setFormData] = useState({ email: "", password: "", confirmPassword: "" });
   const [showPassword, setShowPassword] = useState(false);
@@ -347,7 +348,7 @@ export function SignupPopup({ isOpen, onClose, currentThreadId, onSuccess, onSwi
           </div>
         </div>
 
-        <p className="mb-6 text-center text-sm font-medium text-gray-700 dark:text-gray-300">Choose a sign up method</p>
+        <p className="mb-6 text-center text-sm font-medium text-gray-700 dark:text-gray-300">{subtitle}</p>
 
         {/* Social Login Buttons */}
         <div className="mb-6 flex gap-3">

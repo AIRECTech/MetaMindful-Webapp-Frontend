@@ -10,6 +10,15 @@ import { useTimeOnScreen } from "../../hooks/useTimeOnScreen";
 import { ensureToken, isGuestUser, getDeviceId, getAccessToken, setTokens } from "../../lib/auth";
 import { LoginPopup } from "../../components/LoginPopup";
 import { SignupPopup } from "../../components/SignupPopup";
+import { useMessageLimit } from "../../hooks/useMessageLimit";
+import {
+  Gate3OptionsModal,
+  GuestGate1Card,
+  MessageLimitCountdownCard,
+  MessageLimitRing,
+  NearLimitBanner,
+  SignedInGate1Modal,
+} from "../../components/chat/MessageLimitUI";
 import { useChatToast } from "../../contexts/ChatToastContext";
 import { MessageFormatter } from "../../components/chat/MessageFormatter";
 import { InlineThreadCard } from "../../components/chat/InlineThreadCard";
@@ -89,6 +98,17 @@ export function ChatPage() {
   const [showLoginPopup, setShowLoginPopup] = useState(false);
   const [showSignupPopup, setShowSignupPopup] = useState(false);
   const [isAuthGate, setIsAuthGate] = useState(false);
+  const [showGate1Modal, setShowGate1Modal] = useState(false);
+  const [showGate3Modal, setShowGate3Modal] = useState(false);
+
+  const {
+    limitState,
+    limitConfig,
+    performAction: performLimitAction,
+    isPerformingAction: isPerformingLimitAction,
+    updateFromLimitState,
+    refresh: refreshMessageLimit,
+  } = useMessageLimit(true);
   const [showThreadCard, setShowThreadCard] = useState(false);
   const [hasExercise, setHasExercise] = useState(() => {
     if (!id) return false;
@@ -343,11 +363,22 @@ export function ChatPage() {
         timeout: 300000 // 5 minute timeout for AI response
       });
 
+      if (res.data?.code === 429) {
+        updateFromLimitState(res.data?.data?.messageLimit);
+        const limitErr: any = new Error(res.data?.message || "Message limit reached");
+        limitErr.response = { status: 429, data: res.data };
+        throw limitErr;
+      }
+
       return res.data.data;
     },
     onSuccess: (data, variables) => {
       setIsSending(false);
       isSendingRef.current = false;
+
+      if (data?.messageLimit) {
+        updateFromLimitState(data.messageLimit);
+      }
 
       logAnalyticsEvent("chat_message_sent", {
         thread_id: id,
@@ -656,6 +687,31 @@ export function ChatPage() {
       isSendingRef.current = false;
 
       const statusCode = error.response?.status || error.response?.data?.code;
+      if (statusCode === 429) {
+        const latestLimit = error.response?.data?.data?.messageLimit;
+        if (latestLimit) {
+          updateFromLimitState(latestLimit);
+          if (!latestLimit.isWaitingForReset && !latestLimit.isHardLocked) {
+            if (!isGuest && latestLimit.nextExpansion === "gate_1") {
+              setShowGate1Modal(true);
+            } else if (latestLimit.nextExpansion === "gate_3") {
+              setShowGate3Modal(true);
+            }
+          }
+        } else {
+          refreshMessageLimit();
+        }
+        if (isGuest) {
+          setGuestMessages((prev) => prev.filter((m) => !m.id?.startsWith("temp-user-")));
+        } else {
+          queryClient.setQueryData(["thread", id], (old: Thread | undefined) => {
+            if (!old) return old;
+            return { ...old, messages: old.messages.filter((m) => !m.id?.startsWith("temp-user-")) };
+          });
+        }
+        return;
+      }
+
       const isRetryable = statusCode === 502;
       const isInternalError = statusCode === 500;
 
@@ -1510,38 +1566,59 @@ export function ChatPage() {
           )}
 
           {(() => {
+            const isGlobalLimitReached = !!limitState && limitState.remaining <= 0;
 
-            const messageLimit = parseInt(import.meta.env.VITE_MESSAGE_LIMIT || "0", 10);
-            const userMessageCount = displayMessages.filter(msg => msg.role === 'user').length;
-            const isLimitReached = messageLimit > 0 && userMessageCount >= messageLimit;
+            if (isGlobalLimitReached && !isSending) {
+              if (limitState.isWaitingForReset || limitState.isHardLocked) {
+                return (
+                  <MessageLimitCountdownCard
+                    limitState={limitState}
+                    onExpired={() => refreshMessageLimit()}
+                    onExpandGate3={() => setShowGate3Modal(true)}
+                  />
+                );
+              }
 
-            console.log("[ChatPage] Message limit check:", {
-              importMetaLimit: import.meta.env.VITE_MESSAGE_LIMIT,
-              messageLimit,
-              userMessageCount,
-              isLimitReached,
-              isSending
-            });
+              if (isGuest && limitState.nextExpansion === "gate_1") {
+                return (
+                  <GuestGate1Card
+                    additionalMessages={limitConfig?.gate1AdditionalMessages ?? 10}
+                    onSignupClick={() => {
+                      sessionStorage.setItem("pending_gate_1_claim", "true");
+                      setIsAuthGate(true);
+                      setShowSignupPopup(true);
+                    }}
+                    onLoginClick={() => {
+                      sessionStorage.setItem("pending_gate_1_claim", "true");
+                      setIsAuthGate(true);
+                      setShowLoginPopup(true);
+                    }}
+                  />
+                );
+              }
 
-            if (isLimitReached && !isSending) {
               return (
-                <div className="bg-yellow-50 dark:bg-yellow-900/30 text-yellow-800 dark:text-yellow-200 rounded-2xl border border-yellow-200 dark:border-yellow-800 shadow-sm p-6 text-center">
-                  <p className="font-medium text-lg mb-2">Message Limit Reached</p>
-                  <p className="mb-4">You have reached the maximum number of messages for this thread.</p>
-                  {isGuest ? (
+                <div className="rounded-2xl border border-[#fde68a] dark:border-yellow-800 bg-[#fefce8] dark:bg-yellow-900/20 px-6 py-5 text-center shadow-sm">
+                  <p className="text-[17px] font-semibold text-gray-900 dark:text-yellow-100">
+                    Message Limit Reached
+                  </p>
+                  <p className="mt-1 text-[13.5px] text-gray-600 dark:text-yellow-200/80">
+                    You’ve reached your current message limit.
+                  </p>
+                  {limitState.nextExpansion !== "none" && (
                     <button
+                      type="button"
                       onClick={() => {
-                        setIsAuthGate(true);
-                        setShowSignupPopup(true);
+                        if (limitState.nextExpansion === "gate_1") {
+                          setShowGate1Modal(true);
+                        } else {
+                          setShowGate3Modal(true);
+                        }
                       }}
-                      className="inline-block bg-yellow-400 hover:bg-yellow-500 text-gray-900 px-6 py-2 rounded-full font-medium transition"
+                      className="mt-4 inline-block rounded-full bg-[#FCD34D] hover:bg-[#FBBF24] px-6 py-2.5 text-[14px] font-semibold text-gray-900 transition cursor-pointer"
                     >
-                      Sign up to continue
+                      Get more messages
                     </button>
-                  ) : (
-                    <Link to="/user" className="inline-block bg-yellow-400 hover:bg-yellow-500 text-gray-900 px-6 py-2 rounded-full font-medium transition">
-                      Create a new thread to continue
-                    </Link>
                   )}
                 </div>
               );
@@ -1575,9 +1652,7 @@ export function ChatPage() {
             // Only show suggestions if the last message is from the assistant and hasn't been used yet
             const isLastMessageAssistant = displayMessages.length > 0 && displayMessages[displayMessages.length - 1].role === "assistant";
 
-            const messageLimit = parseInt(import.meta.env.VITE_MESSAGE_LIMIT || "0", 10);
-            const userMessageCount = displayMessages.filter(msg => msg.role === 'user').length;
-            const isLimitReached = messageLimit > 0 && userMessageCount >= messageLimit;
+            const isLimitReached = !!limitState && limitState.remaining <= 0;
 
             const showSuggestions = replies.length > 0 && !suggestionUsed && isLastMessageAssistant && !isLimitReached;
             const lastMessage = displayMessages[displayMessages.length - 1];
@@ -1680,6 +1755,22 @@ export function ChatPage() {
             );
           })()}
 
+                {limitState?.isNearLimit && limitState.nextExpansion !== "none" && (
+                  <NearLimitBanner
+                    onNeedMore={() => {
+                      if (limitState.nextExpansion === "gate_1") {
+                        if (isGuest) {
+                          sessionStorage.setItem("pending_gate_1_claim", "true");
+                          setShowSignupPopup(true);
+                        } else {
+                          setShowGate1Modal(true);
+                        }
+                      } else if (limitState.nextExpansion === "gate_3") {
+                        setShowGate3Modal(true);
+                      }
+                    }}
+                  />
+                )}
                 <div className="relative z-10 bg-gray-100 rounded-full border border-gray-200/50 flex items-center gap-2 p-1.5 pl-4 pr-1.5 shadow-sm">
                   <textarea
                     ref={messageInputRef}
@@ -1697,6 +1788,12 @@ export function ChatPage() {
                     rows={1}
                   />
                   <div className="flex items-center gap-1 flex-shrink-0">
+                    {limitState && (
+                      <MessageLimitRing
+                        usedCount={limitState.usedCount}
+                        allowance={limitState.allowance}
+                      />
+                    )}
                   {/* <button
                     type="button"
                     className="p-2 text-gray-400 hover:text-gray-650 transition"
@@ -1790,11 +1887,59 @@ export function ChatPage() {
         }}
         currentThreadId={id}
         autoSend={isAuthGate}
+        guestGateAdditionalMessages={
+          isGuest && limitState?.nextExpansion === "gate_1"
+            ? (limitConfig?.gate1AdditionalMessages ?? 10)
+            : undefined
+        }
         onSwitchToLogin={() => {
           setShowSignupPopup(false);
           setShowLoginPopup(true);
         }}
       />
+      <SignedInGate1Modal
+        isOpen={showGate1Modal}
+        additionalMessages={limitConfig?.gate1AdditionalMessages ?? 10}
+        isSubmitting={isPerformingLimitAction}
+        onClose={() => setShowGate1Modal(false)}
+        onSelect={async () => {
+          try {
+            await performLimitAction({ action: "gate_1" });
+            setShowGate1Modal(false);
+            toast.success(
+              `Added ${limitConfig?.gate1AdditionalMessages ?? 10} more messages!`
+            );
+          } catch (err) {
+            toast.error(extractErrorMessage(err, "Please try again later"));
+          }
+        }}
+      />
+      {limitConfig && (
+        <Gate3OptionsModal
+          isOpen={showGate3Modal}
+          config={limitConfig}
+          isSubmitting={isPerformingLimitAction}
+          onContinue={async (amount) => {
+            try {
+              await performLimitAction({ action: "gate_3", amount });
+              setShowGate3Modal(false);
+              toast.success(`Added ${amount} more messages!`);
+            } catch (err) {
+              toast.error(extractErrorMessage(err, "Please try again later"));
+            }
+          }}
+          onNotNow={async () => {
+            if (limitState && limitState.remaining <= 0) {
+              try {
+                await performLimitAction({ action: "wait" });
+              } catch (err) {
+                toast.error(extractErrorMessage(err, "Please try again later"));
+              }
+            }
+            setShowGate3Modal(false);
+          }}
+        />
+      )}
     </>
   );
 }

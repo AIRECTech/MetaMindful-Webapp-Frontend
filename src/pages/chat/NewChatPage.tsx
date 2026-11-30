@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import { useQueryClient, useQuery } from "@tanstack/react-query";
 import { useNavigate, Link } from "react-router-dom";
+import { toast } from "react-hot-toast";
 import { Send, ArrowRight } from "lucide-react";
 import { api } from "../../lib/api";
 import { extractErrorMessage } from "../../lib/errors";
@@ -8,6 +9,14 @@ import { logAnalyticsEvent } from "../../lib/firebase";
 import { useTimeOnScreen } from "../../hooks/useTimeOnScreen";
 import { ensureToken, isGuestUser } from "../../lib/auth";
 import { setMmHasChatCookie } from "../../lib/cookies";
+import { useMessageLimit } from "../../hooks/useMessageLimit";
+import {
+  Gate3OptionsModal,
+  MessageLimitCountdownCard,
+  MessageLimitRing,
+  NearLimitBanner,
+  SignedInGate1Modal,
+} from "../../components/chat/MessageLimitUI";
 
 const suggestions = [
   "😔 I'm feeling stressed",
@@ -36,6 +45,17 @@ export function NewChatPage() {
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const messageInputRef = useRef<HTMLTextAreaElement>(null);
   const [suggestionUsed, setSuggestionUsed] = useState(false);
+  const [showGate1Modal, setShowGate1Modal] = useState(false);
+  const [showGate3Modal, setShowGate3Modal] = useState(false);
+
+  const {
+    limitState,
+    limitConfig,
+    performAction: performLimitAction,
+    isPerformingAction: isPerformingLimitAction,
+    updateFromLimitState,
+    refresh: refreshMessageLimit,
+  } = useMessageLimit(true);
 
   useTimeOnScreen("new-chat", "NewChatPage");
 
@@ -97,7 +117,21 @@ export function NewChatPage() {
       const res = await api.post("/threads/chat", { message: initialMessage }, {
         timeout: 300000 // 5 minute timeout for AI response
       });
+      if (res.data?.code === 429) {
+        updateFromLimitState(res.data?.data?.messageLimit);
+        const latestLimit = res.data?.data?.messageLimit;
+        if (latestLimit && !latestLimit.isWaitingForReset && !latestLimit.isHardLocked) {
+          if (latestLimit.nextExpansion === "gate_1") setShowGate1Modal(true);
+          else if (latestLimit.nextExpansion === "gate_3") setShowGate3Modal(true);
+        }
+        setMessages([]);
+        setIsLoading(false);
+        return;
+      }
       const chatResponse = res.data.data;
+      if (chatResponse?.messageLimit) {
+        updateFromLimitState(chatResponse.messageLimit);
+      }
 
       if (!chatResponse?.threadId) {
         throw new Error("Thread created but threadId (UUID) missing from response");
@@ -290,43 +324,83 @@ export function NewChatPage() {
 
             {/* Text input area */}
             <div className="w-full mb-6 relative">
-              <div className="relative z-10 bg-gray-100 rounded-full border border-gray-200/50 flex items-center gap-2 p-1.5 pl-4 pr-1.5 shadow-sm">
-                <textarea
-                  ref={messageInputRef}
-                  className="flex-1 min-w-0 px-2 sm:px-4 py-2 m-0 text-gray-800 placeholder-gray-500 !outline-none !ring-0 focus:outline-none focus:ring-0 focus:border-transparent border-0 bg-transparent resize-none overflow-y-auto max-h-[120px] leading-normal"
-                  placeholder="Write something"
-                  value={message}
-                  onChange={(e) => setMessage(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" && !e.shiftKey) {
-                      e.preventDefault();
-                      handleSend();
-                    }
-                  }}
-                  disabled={isLoading}
-                  rows={1}
-                />
-                <div className="flex items-center gap-1 flex-shrink-0">
-                  {/* <button
-                    type="button"
-                    className="p-2 text-gray-400 hover:text-gray-650 transition"
-                    title="Voice input (Not active)"
-                  >
-                    <Mic className="h-5 w-5" />
-                  </button> */}
-                    <button
-                      onClick={handleSend}
-                      disabled={!message.trim() || isLoading}
-                      className="bg-gray-200 hover:bg-gray-300 p-2 rounded-full disabled:opacity-50 disabled:cursor-not-allowed transition flex-shrink-0 flex items-center justify-center h-9 w-9"
-                    >
-                      <Send className="h-4.5 w-4.5 text-gray-600" />
-                    </button>
+              {limitState && limitState.remaining <= 0 && !isLoading ? (
+                limitState.isWaitingForReset || limitState.isHardLocked ? (
+                  <MessageLimitCountdownCard
+                    limitState={limitState}
+                    onExpired={() => refreshMessageLimit()}
+                    onExpandGate3={() => setShowGate3Modal(true)}
+                  />
+                ) : (
+                  <div className="rounded-2xl border border-[#fde68a] dark:border-yellow-800 bg-[#fefce8] dark:bg-yellow-900/20 px-6 py-5 text-center shadow-sm">
+                    <p className="text-[17px] font-semibold text-gray-900 dark:text-yellow-100">
+                      Message Limit Reached
+                    </p>
+                    <p className="mt-1 text-[13.5px] text-gray-600 dark:text-yellow-200/80">
+                      You’ve reached your current message limit.
+                    </p>
+                    {limitState.nextExpansion !== "none" && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (limitState.nextExpansion === "gate_1") setShowGate1Modal(true);
+                          else setShowGate3Modal(true);
+                        }}
+                        className="mt-4 inline-block rounded-full bg-[#FCD34D] hover:bg-[#FBBF24] px-6 py-2.5 text-[14px] font-semibold text-gray-900 transition cursor-pointer"
+                      >
+                        Get more messages
+                      </button>
+                    )}
                   </div>
-                </div>
-                <div className="text-center mt-3 w-full mb-1">
-                  <p className="text-[12px] text-gray-400 font-medium">Your data stays 100% private</p>
-                </div>
-              </div>
+                )
+              ) : (
+                <>
+                  {limitState?.isNearLimit && limitState.nextExpansion !== "none" && (
+                    <NearLimitBanner
+                      onNeedMore={() => {
+                        if (limitState.nextExpansion === "gate_1") setShowGate1Modal(true);
+                        else if (limitState.nextExpansion === "gate_3") setShowGate3Modal(true);
+                      }}
+                    />
+                  )}
+                  <div className="relative z-10 bg-gray-100 rounded-full border border-gray-200/50 flex items-center gap-2 p-1.5 pl-4 pr-1.5 shadow-sm">
+                    <textarea
+                      ref={messageInputRef}
+                      className="flex-1 min-w-0 px-2 sm:px-4 py-2 m-0 text-gray-800 placeholder-gray-500 !outline-none !ring-0 focus:outline-none focus:ring-0 focus:border-transparent border-0 bg-transparent resize-none overflow-y-auto max-h-[120px] leading-normal"
+                      placeholder="Write something"
+                      value={message}
+                      onChange={(e) => setMessage(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" && !e.shiftKey) {
+                          e.preventDefault();
+                          handleSend();
+                        }
+                      }}
+                      disabled={isLoading}
+                      rows={1}
+                    />
+                    <div className="flex items-center gap-1 flex-shrink-0">
+                      {limitState && (
+                        <MessageLimitRing
+                          usedCount={limitState.usedCount}
+                          allowance={limitState.allowance}
+                        />
+                      )}
+                      <button
+                        onClick={handleSend}
+                        disabled={!message.trim() || isLoading}
+                        className="bg-gray-200 hover:bg-gray-300 p-2 rounded-full disabled:opacity-50 disabled:cursor-not-allowed transition flex-shrink-0 flex items-center justify-center h-9 w-9"
+                      >
+                        <Send className="h-4.5 w-4.5 text-gray-600" />
+                      </button>
+                    </div>
+                  </div>
+                  <div className="text-center mt-3 w-full mb-1">
+                    <p className="text-[12px] text-gray-400 font-medium">Your data stays 100% private</p>
+                  </div>
+                </>
+              )}
+            </div>
 
             {/* Continue where you left card */}
             {latestThreadDetail && (
@@ -399,6 +473,48 @@ export function NewChatPage() {
             to save your thread
           </p>
         </div>
+      )}
+
+      <SignedInGate1Modal
+        isOpen={showGate1Modal}
+        additionalMessages={limitConfig?.gate1AdditionalMessages ?? 10}
+        isSubmitting={isPerformingLimitAction}
+        onClose={() => setShowGate1Modal(false)}
+        onSelect={async () => {
+          try {
+            await performLimitAction({ action: "gate_1" });
+            setShowGate1Modal(false);
+            toast.success(`Added ${limitConfig?.gate1AdditionalMessages ?? 10} more messages!`);
+          } catch (err) {
+            toast.error(extractErrorMessage(err, "Please try again later"));
+          }
+        }}
+      />
+      {limitConfig && (
+        <Gate3OptionsModal
+          isOpen={showGate3Modal}
+          config={limitConfig}
+          isSubmitting={isPerformingLimitAction}
+          onContinue={async (amount) => {
+            try {
+              await performLimitAction({ action: "gate_3", amount });
+              setShowGate3Modal(false);
+              toast.success(`Added ${amount} more messages!`);
+            } catch (err) {
+              toast.error(extractErrorMessage(err, "Please try again later"));
+            }
+          }}
+          onNotNow={async () => {
+            if (limitState && limitState.remaining <= 0) {
+              try {
+                await performLimitAction({ action: "wait" });
+              } catch (err) {
+                toast.error(extractErrorMessage(err, "Please try again later"));
+              }
+            }
+            setShowGate3Modal(false);
+          }}
+        />
       )}
     </div>
   );

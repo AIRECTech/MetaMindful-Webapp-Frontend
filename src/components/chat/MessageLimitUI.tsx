@@ -14,8 +14,9 @@ export function MessageLimitRing({
   allowance: number;
 }) {
   const safeAllowance = Math.max(1, allowance);
+  const remaining = Math.max(0, allowance - usedCount);
   const progress = Math.min(1, Math.max(0, usedCount / safeAllowance));
-  const radius = 8;
+  const radius = 8.5;
   const circumference = 2 * Math.PI * radius;
   const strokeDashoffset = circumference * (1 - progress);
 
@@ -23,33 +24,49 @@ export function MessageLimitRing({
     <div className="relative group flex items-center justify-center">
       <div
         className="p-1.5 rounded-full hover:bg-gray-200/70 transition cursor-default flex items-center justify-center"
-        aria-label={`${usedCount}/${allowance} messages today.`}
+        aria-label={`Messages: Total ${allowance}, Remaining ${remaining}`}
       >
-        <svg className="h-5 w-5 -rotate-90" viewBox="0 0 20 20">
+        <svg className="h-5 w-5 -rotate-90" viewBox="0 0 22 22">
           <circle
-            cx="10"
-            cy="10"
+            cx="11"
+            cy="11"
             r={radius}
             fill="none"
-            stroke="#d1d5db"
-            strokeWidth="2.2"
+            stroke="#e5e7eb"
+            strokeWidth="2.4"
           />
           <circle
-            cx="10"
-            cy="10"
+            cx="11"
+            cy="11"
             r={radius}
             fill="none"
-            stroke={progress >= 1 ? "#ef4444" : "#111827"}
-            strokeWidth="2.2"
+            stroke={remaining <= 0 ? "#ef4444" : "#eab308"}
+            strokeWidth="2.4"
             strokeDasharray={circumference}
             strokeDashoffset={strokeDashoffset}
             strokeLinecap="round"
           />
         </svg>
       </div>
-      <div className="pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity duration-150 absolute bottom-full mb-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-lg bg-[#232629] px-3 py-1.5 text-xs font-medium text-white shadow-lg z-30">
-        {usedCount}/{allowance} messages today.
-        <div className="absolute top-full left-1/2 -translate-x-1/2 border-4 border-transparent border-t-[#232629]" />
+      <div className="pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity duration-150 absolute bottom-full mb-2.5 left-1/2 -translate-x-1/2 w-48 rounded-2xl border border-gray-100 dark:border-gray-700 bg-white dark:bg-gray-800 px-4 py-3 text-left shadow-[0_10px_30px_rgba(0,0,0,0.12)] z-30">
+        <p className="text-[13px] font-bold text-gray-900 dark:text-gray-100 pb-2 border-b border-gray-100 dark:border-gray-700">
+          Messages
+        </p>
+        <div className="mt-2 space-y-1.5 text-[12.5px]">
+          <div className="flex items-center justify-between">
+            <span className="text-gray-500 dark:text-gray-400">Total</span>
+            <span className="font-semibold text-gray-900 dark:text-gray-100 tabular-nums">
+              {allowance}
+            </span>
+          </div>
+          <div className="flex items-center justify-between">
+            <span className="text-gray-500 dark:text-gray-400">Remaining</span>
+            <span className="font-semibold text-gray-900 dark:text-gray-100 tabular-nums">
+              {remaining}
+            </span>
+          </div>
+        </div>
+        <div className="absolute top-full left-1/2 -translate-x-1/2 border-[6px] border-transparent border-t-white dark:border-t-gray-800 drop-shadow-sm" />
       </div>
     </div>
   );

@@ -1,11 +1,11 @@
 import { useState, useEffect } from "react";
 import { useLocation } from "react-router-dom";
-import { AlarmClock, ChevronRight } from "lucide-react";
+import { Heart, Mic, X } from "lucide-react";
 import { api } from "../../lib/api";
 
-const FEATURE_NAME = "Reminders";
-const STORAGE_VISIT_COUNT_KEY = "airec_reminder_feature_visits";
-const SESSION_SHOWN_KEY = "airec_reminder_feature_shown_session";
+const FEATURE_NAME = "Voice & Wellness";
+const STORAGE_VISIT_COUNT_KEY = "airec_voice_wellness_feature_visits";
+const SESSION_SHOWN_KEY = "airec_voice_wellness_feature_shown_session";
 const MAX_VISITS = 3;
 
 export function NewFeatureAnnouncementModal() {
@@ -69,33 +69,34 @@ export function NewFeatureAnnouncementModal() {
         aria-modal="true"
         aria-labelledby="feature-modal-title"
       >
-        {/* Visual Mockup Card Container */}
-        <div className="w-full p-2.5 rounded-[22px] bg-gradient-to-b from-[#EEF2F6] to-[#F8FAFC] dark:from-gray-800 dark:to-gray-800/60 border border-[#E2E8F0] dark:border-gray-700/80 shadow-[0_2px_12px_rgba(0,0,0,0.03)]">
-          {/* Inner Reminder Preview Card */}
-          <div className="bg-white dark:bg-gray-850 rounded-[16px] px-3.5 py-3 flex items-center gap-3 border border-gray-100 dark:border-gray-700/80 shadow-sm">
-            {/* Alarm Clock Icon Box */}
-            <div className="w-9 h-9 rounded-xl bg-gray-50 dark:bg-gray-750 flex items-center justify-center text-gray-700 dark:text-gray-200 border border-gray-200/70 dark:border-gray-700 flex-shrink-0">
-              <AlarmClock className="w-5 h-5 text-gray-700 dark:text-gray-200" strokeWidth={1.75} />
-            </div>
+        <button
+          type="button"
+          onClick={() => setIsOpen(false)}
+          className="absolute right-4 top-4 p-1 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 transition cursor-pointer"
+          aria-label="Close"
+        >
+          <X className="w-5 h-5" />
+        </button>
 
-            {/* Notification Text */}
-            <div className="flex-1 text-left min-w-0 pr-1">
-              <div className="text-[13px] sm:text-[13.5px] font-semibold text-gray-900 dark:text-gray-100 truncate tracking-tight">
-                Reminder to reach out to your friend
-              </div>
-              <div className="text-[11.5px] sm:text-[12px] text-gray-400 dark:text-gray-400 mt-0.5">
-                Tomorrow · 9:00 PM
-              </div>
-            </div>
-
-            {/* Chevron Right */}
-            <ChevronRight className="w-4 h-4 text-gray-400 dark:text-gray-500 flex-shrink-0" strokeWidth={2} />
+        {/* Visual Mockup Card Container: 1st Voice, 2nd Health */}
+        <div className="w-full mt-3 py-6 px-4 rounded-[22px] bg-[#f4f6f9] dark:bg-gray-800/70 border border-[#E2E8F0]/70 dark:border-gray-700/80 flex items-center justify-center gap-4">
+          <div
+            className="w-16 h-16 rounded-2xl bg-white dark:bg-gray-850 shadow-[0_6px_18px_rgba(0,0,0,0.08)] border border-gray-100 dark:border-gray-700 flex items-center justify-center"
+            title="Voice Input"
+          >
+            <Mic className="w-7 h-7 text-gray-900 dark:text-white" strokeWidth={2.2} />
+          </div>
+          <div
+            className="w-16 h-16 rounded-2xl bg-white dark:bg-gray-850 shadow-[0_6px_18px_rgba(0,0,0,0.08)] border border-gray-100 dark:border-gray-700 flex items-center justify-center"
+            title="Health & Wellness"
+          >
+            <Heart className="w-7 h-7 text-[#FF4D6D] fill-[#FF4D6D]" />
           </div>
         </div>
 
         {/* Feature Tag Pill */}
         <div className="inline-flex items-center justify-center bg-[#E8F1FA] text-[#1E3A8A] dark:bg-blue-950/60 dark:text-blue-300 text-[12.5px] font-medium px-3.5 py-1 rounded-full mt-6 tracking-tight">
-          What’s new: Reminders
+          What’s new: Voice &amp; Wellness
         </div>
 
         {/* Headline */}
@@ -103,19 +104,23 @@ export function NewFeatureAnnouncementModal() {
           id="feature-modal-title" 
           className="text-[21px] sm:text-[23px] font-bold text-gray-900 dark:text-white mt-4 tracking-tight leading-snug"
         >
-          Come back when it matters
+          More ways to stay connected
         </h2>
 
         {/* Subtitle / Description */}
-        <p className="text-[13.5px] sm:text-[14px] text-gray-500 dark:text-gray-400 mt-2.5 leading-relaxed max-w-[280px] sm:max-w-[310px] text-center">
-          Set a reminder and return to the same conversation when you’re ready.
+        <p className="text-[13.5px] sm:text-[14px] text-gray-500 dark:text-gray-400 mt-2.5 leading-relaxed max-w-[295px] sm:max-w-[320px] text-center">
+          Get personalized wellness notifications and use voice input to turn your speech into editable text
+        </p>
+
+        <p className="text-[11.5px] text-gray-400 dark:text-gray-500 mt-3 text-center">
+          Health stays off until you turn it on in settings
         </p>
 
         {/* Got it! Button */}
         <button
           onClick={handleGotIt}
           type="button"
-          className="mt-6 mb-1 px-8 py-2.5 rounded-full bg-[#F5C242] hover:bg-[#ebba3b] active:scale-[0.98] text-[#1E1E1E] font-medium text-[14.5px] shadow-sm transition-all duration-150 cursor-pointer"
+          className="mt-5 mb-1 px-8 py-2.5 rounded-full bg-[#F5C242] hover:bg-[#ebba3b] active:scale-[0.98] text-[#1E1E1E] font-medium text-[14.5px] shadow-sm transition-all duration-150 cursor-pointer"
         >
           Got it!
         </button>

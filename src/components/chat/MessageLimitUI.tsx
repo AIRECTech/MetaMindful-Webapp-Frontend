@@ -454,7 +454,7 @@ export function MessageLimitCountdownCard({
             onClick={onExpandGate3}
             className="text-xs font-medium text-[#3b82f6] hover:underline cursor-pointer mt-1"
           >
-            Need more messages now?
+            Need more messages? Click here to request more.
           </button>
         )}
       </div>

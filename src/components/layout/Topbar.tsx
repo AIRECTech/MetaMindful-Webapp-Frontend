@@ -45,7 +45,7 @@ export function Topbar() {
           <ChatToasts />
         </div>
 
-      <div className="flex items-center gap-3 flex-1 justify-end">
+      <div className="flex items-center gap-2 sm:gap-3 flex-shrink-0 justify-end">
    
         
         {authenticated ? (
@@ -54,17 +54,17 @@ export function Topbar() {
             <NotificationBell />
             <button
               onClick={logout}
-              className="inline-flex items-center gap-2 rounded-full border border-gray-200 dark:border-gray-700 px-3 py-1 text-sm font-medium hover:bg-gray-100 dark:hover:bg-gray-800 transition text-gray-700 dark:text-gray-300"
+              className="inline-flex items-center gap-1.5 sm:gap-2 rounded-full border border-gray-200 dark:border-gray-700 px-3 py-1 text-sm font-medium hover:bg-gray-100 dark:hover:bg-gray-800 transition text-gray-700 dark:text-gray-300 whitespace-nowrap flex-shrink-0"
             >
-              <LogOut className="h-4 w-4" />
-              Sign Out
+              <LogOut className="h-4 w-4 flex-shrink-0" />
+              <span>Sign Out</span>
             </button>
           </>
         ) : (
           // Not authenticated (edge case - should not happen in AppShell)
           <button
             onClick={() => navigate("/signup")}
-            className="px-4 py-2 bg-yellow-400 hover:bg-yellow-500 text-gray-800 font-medium rounded-lg text-sm transition"
+            className="px-4 py-2 bg-yellow-400 hover:bg-yellow-500 text-gray-800 font-medium rounded-lg text-sm transition whitespace-nowrap flex-shrink-0"
           >
             Sign up
           </button>

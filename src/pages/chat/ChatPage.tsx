@@ -38,6 +38,14 @@ interface Message {
   requiresSignup?: boolean;
   reminders?: any[]; // Reminders associated with this message
   showAppCard?: boolean;
+  scheduledCheckin?: {
+    notification_id?: string;
+    when?: string;
+    timezone?: string;
+    due_at_utc?: string;
+    message?: string;
+    display_text?: string;
+  } | null;
 }
 
 interface Thread {
@@ -409,6 +417,7 @@ export function ChatPage() {
             (r: any) => String(r.messageId) === String(assistantMsgId)
           ),
           showAppCard: data.ui_element?.show_app_card || false,
+          scheduledCheckin: data.scheduled_checkin || null,
           ...(shouldRetry ? { retry: true, originalUserMessage: variables } : {}),
         };
 
@@ -633,6 +642,7 @@ export function ChatPage() {
                   requiresSignup: data.message.auth_gate?.should_show || false,
                   createdAt: new Date().toISOString(),
                   showAppCard: data.ui_element?.show_app_card || false,
+                  scheduledCheckin: data.scheduled_checkin || null,
                   ...(shouldRetry ? { retry: true, originalUserMessage: variables } : {}),
                 });
                 logAnalyticsEvent("chat_message_received", {
@@ -1330,6 +1340,13 @@ export function ChatPage() {
                       />
                     )}
 
+                    {/* Render V3 inline scheduled check-in notice (only after backend persistence succeeds) */}
+                    {msg.scheduledCheckin?.display_text && (
+                      <div className="mt-2.5 inline-flex items-center gap-1.5 rounded-full bg-gray-100 dark:bg-gray-800 px-3 py-1 text-xs font-medium text-gray-600 dark:text-gray-300">
+                        <span>{msg.scheduledCheckin.display_text}</span>
+                      </div>
+                    )}
+
                     {/* Render AppDownloadCard if triggered by this message */}
                     {msg.showAppCard && <AppDownloadCard />}
 
@@ -1771,10 +1788,10 @@ export function ChatPage() {
                     }}
                   />
                 )}
-                <div className="relative z-10 bg-gray-100 rounded-full border border-gray-200/50 flex items-center gap-2 p-1.5 pl-4 pr-1.5 shadow-sm">
+                <div className="relative z-10 bg-gray-100 rounded-[26px] border border-gray-200/50 flex items-end gap-2 p-1.5 pl-4 pr-1.5 shadow-sm">
                   <textarea
                     ref={messageInputRef}
-                    className="flex-1 min-w-0 px-2 sm:px-4 py-2 m-0 text-gray-800 placeholder-gray-500 !outline-none !ring-0 focus:outline-none focus:ring-0 focus:border-transparent border-0 bg-transparent resize-none overflow-y-auto max-h-[120px] leading-normal"
+                    className="flex-1 min-w-0 px-2 sm:px-3 py-2 m-0 text-gray-800 placeholder-gray-500 !outline-none !ring-0 focus:outline-none focus:ring-0 focus:border-transparent border-0 bg-transparent resize-none overflow-y-auto max-h-[120px] leading-normal"
                     placeholder="Write something"
                     value={message}
                     onChange={(e) => setMessage(e.target.value)}
@@ -1787,7 +1804,7 @@ export function ChatPage() {
                     disabled={isSending}
                     rows={1}
                   />
-                  <div className="flex items-center gap-1 flex-shrink-0">
+                  <div className="flex items-center gap-1 flex-shrink-0 pb-0.5">
                     {limitState && (
                       <MessageLimitRing
                         usedCount={limitState.usedCount}

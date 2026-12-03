@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { useLocation } from "react-router-dom";
-import { Heart, Mic, X } from "lucide-react";
+import { Heart, Mic } from "lucide-react";
 import { api } from "../../lib/api";
 
 const FEATURE_NAME = "Voice & Wellness";
@@ -69,17 +69,8 @@ export function NewFeatureAnnouncementModal() {
         aria-modal="true"
         aria-labelledby="feature-modal-title"
       >
-        <button
-          type="button"
-          onClick={() => setIsOpen(false)}
-          className="absolute right-4 top-4 p-1 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 transition cursor-pointer"
-          aria-label="Close"
-        >
-          <X className="w-5 h-5" />
-        </button>
-
         {/* Visual Mockup Card Container: 1st Voice, 2nd Health */}
-        <div className="w-full mt-3 py-6 px-4 rounded-[22px] bg-[#f4f6f9] dark:bg-gray-800/70 border border-[#E2E8F0]/70 dark:border-gray-700/80 flex items-center justify-center gap-4">
+        <div className="w-full py-6 px-4 rounded-[22px] bg-[#f4f6f9] dark:bg-gray-800/70 border border-[#E2E8F0]/70 dark:border-gray-700/80 flex items-center justify-center gap-4">
           <div
             className="w-16 h-16 rounded-2xl bg-white dark:bg-gray-850 shadow-[0_6px_18px_rgba(0,0,0,0.08)] border border-gray-100 dark:border-gray-700 flex items-center justify-center"
             title="Voice Input"

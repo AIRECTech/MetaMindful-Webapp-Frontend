@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from "react";
 import { useQueryClient, useQuery } from "@tanstack/react-query";
 import { useNavigate, Link } from "react-router-dom";
 import { toast } from "react-hot-toast";
-import { Send, ArrowRight } from "lucide-react";
+import { SendHorizontal, ArrowRight } from "lucide-react";
 import { api } from "../../lib/api";
 import { extractErrorMessage } from "../../lib/errors";
 import { logAnalyticsEvent } from "../../lib/firebase";
@@ -389,9 +389,9 @@ export function NewChatPage() {
                       <button
                         onClick={handleSend}
                         disabled={!message.trim() || isLoading}
-                        className="bg-gray-200 hover:bg-gray-300 p-2 rounded-full disabled:opacity-50 disabled:cursor-not-allowed transition flex-shrink-0 flex items-center justify-center h-9 w-9"
+                        className="bg-[#F4DF8B] hover:bg-[#F0D468] p-2 rounded-full disabled:opacity-50 disabled:cursor-not-allowed transition flex-shrink-0 flex items-center justify-center h-9 w-9"
                       >
-                        <Send className="h-4.5 w-4.5 text-gray-600" />
+                        <SendHorizontal className="h-4.5 w-4.5 text-[#5C4E22]" />
                       </button>
                     </div>
                   </div>

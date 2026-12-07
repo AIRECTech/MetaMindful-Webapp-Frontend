@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ArrowUpRight, Check, ThumbsDown, ThumbsUp, X } from "lucide-react";
+import { Check, ThumbsDown, ThumbsUp, X } from "lucide-react";
 import type { MessageLimitConfig, MessageLimitState } from "../../hooks/useMessageLimit";
 
 /**
@@ -15,10 +15,11 @@ export function MessageLimitRing({
 }) {
   const safeAllowance = Math.max(1, allowance);
   const remaining = Math.max(0, allowance - usedCount);
-  const progress = Math.min(1, Math.max(0, usedCount / safeAllowance));
+  const remainingProgress = Math.min(1, Math.max(0, remaining / safeAllowance));
   const radius = 8.5;
   const circumference = 2 * Math.PI * radius;
-  const strokeDashoffset = circumference * (1 - progress);
+  // Remaining arc starts at 12 o'clock and shrinks anti-clockwise as messages are used
+  const strokeDashoffset = circumference * (1 - remainingProgress);
 
   return (
     <div className="relative group flex items-center justify-center">
@@ -32,7 +33,7 @@ export function MessageLimitRing({
             cy="11"
             r={radius}
             fill="none"
-            stroke="#e5e7eb"
+            stroke="#d9d9dc"
             strokeWidth="2.4"
           />
           <circle
@@ -40,7 +41,7 @@ export function MessageLimitRing({
             cy="11"
             r={radius}
             fill="none"
-            stroke={remaining <= 0 ? "#ef4444" : "#eab308"}
+            stroke={remaining <= 0 ? "#ef4444" : "#FACC15"}
             strokeWidth="2.4"
             strokeDasharray={circumference}
             strokeDashoffset={strokeDashoffset}
@@ -73,29 +74,21 @@ export function MessageLimitRing({
 }
 
 /**
- * Blue near-limit banner displayed attached above the chat input bar.
+ * Warm yellow near-limit banner displayed attached above the chat input bar.
  */
 export function NearLimitBanner({ onNeedMore }: { onNeedMore: () => void }) {
   return (
-    <div className="flex items-center justify-between gap-2 bg-[#eaf2fe] dark:bg-blue-950/50 border border-[#d6e5fc] dark:border-blue-900/60 border-b-0 rounded-t-[20px] px-4 pt-2.5 pb-4 -mb-3 text-[13px] text-gray-800 dark:text-gray-200">
+    <div className="flex items-center justify-between gap-2 bg-[#F4DF8B] dark:bg-amber-900/50 border border-[#ead373] dark:border-amber-800/60 border-b-0 rounded-t-[20px] px-4 pt-2.5 pb-4 -mb-3 text-[13px] text-gray-900 dark:text-amber-100">
       <div className="flex flex-wrap items-center gap-1.5">
         <span>You’re getting close to today’s messages limit.</span>
         <button
           type="button"
           onClick={onNeedMore}
-          className="font-medium text-[#3b82f6] hover:text-[#2563eb] underline underline-offset-2 inline-flex items-center gap-0.5 cursor-pointer"
+          className="font-bold text-gray-900 dark:text-amber-50 hover:opacity-80 underline underline-offset-2 inline-flex items-center gap-0.5 cursor-pointer"
         >
           Need more?
         </button>
       </div>
-      <button
-        type="button"
-        onClick={onNeedMore}
-        className="text-[#3b82f6] hover:text-[#2563eb] p-0.5 flex-shrink-0"
-        aria-label="Expand message limit"
-      >
-        <ArrowUpRight className="h-4 w-4" />
-      </button>
     </div>
   );
 }

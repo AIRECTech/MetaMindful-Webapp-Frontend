@@ -1772,22 +1772,21 @@ export function ChatPage() {
             );
           })()}
 
-                {limitState?.isNearLimit && limitState.nextExpansion !== "none" && (
-                  <NearLimitBanner
-                    onNeedMore={() => {
-                      if (limitState.nextExpansion === "gate_1") {
-                        if (isGuest) {
-                          sessionStorage.setItem("pending_gate_1_claim", "true");
-                          setShowSignupPopup(true);
-                        } else {
-                          setShowGate1Modal(true);
-                        }
-                      } else if (limitState.nextExpansion === "gate_3") {
-                        setShowGate3Modal(true);
+                <NearLimitBanner
+                  show={Boolean(limitState?.isNearLimit && limitState.nextExpansion !== "none")}
+                  onNeedMore={() => {
+                    if (limitState?.nextExpansion === "gate_1") {
+                      if (isGuest) {
+                        sessionStorage.setItem("pending_gate_1_claim", "true");
+                        setShowSignupPopup(true);
+                      } else {
+                        setShowGate1Modal(true);
                       }
-                    }}
-                  />
-                )}
+                    } else if (limitState?.nextExpansion === "gate_3") {
+                      setShowGate3Modal(true);
+                    }
+                  }}
+                >
                 <div className="relative z-10 bg-gray-100 rounded-[26px] border border-gray-200/50 flex items-end gap-2 p-1.5 pl-4 pr-1.5 shadow-sm">
                   <textarea
                     ref={messageInputRef}
@@ -1827,6 +1826,7 @@ export function ChatPage() {
                     </button>
                   </div>
                 </div>
+                </NearLimitBanner>
                 <div className="text-center mt-3 mb-1">
                   <p className="text-[12px] text-gray-400 font-medium">Your data stays 100% private</p>
                 </div>

@@ -623,18 +623,17 @@ export function GuestChatPage() {
                 )
               ) : (
                 <>
-                  {limitState?.isNearLimit && limitState.nextExpansion !== "none" && (
-                    <NearLimitBanner
-                      onNeedMore={() => {
-                        if (limitState.nextExpansion === "gate_1") {
-                          sessionStorage.setItem("pending_gate_1_claim", "true");
-                          setShowSignupPopup(true);
-                        } else if (limitState.nextExpansion === "gate_3") {
-                          setShowGate3Modal(true);
-                        }
-                      }}
-                    />
-                  )}
+                  <NearLimitBanner
+                    show={Boolean(limitState?.isNearLimit && limitState.nextExpansion !== "none")}
+                    onNeedMore={() => {
+                      if (limitState?.nextExpansion === "gate_1") {
+                        sessionStorage.setItem("pending_gate_1_claim", "true");
+                        setShowSignupPopup(true);
+                      } else if (limitState?.nextExpansion === "gate_3") {
+                        setShowGate3Modal(true);
+                      }
+                    }}
+                  >
                   <div className="relative z-10 bg-gray-100 rounded-[26px] border border-gray-200/50 flex items-end gap-2 p-1.5 pl-4 pr-1.5 shadow-sm">
                     <textarea
                       ref={textareaRef}
@@ -667,6 +666,7 @@ export function GuestChatPage() {
                       </button>
                     </div>
                   </div>
+                  </NearLimitBanner>
                 </>
               )}
             </div>

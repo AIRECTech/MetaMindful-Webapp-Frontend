@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Check, ThumbsDown, ThumbsUp, X } from "lucide-react";
 import type { MessageLimitConfig, MessageLimitState } from "../../hooks/useMessageLimit";
 
@@ -74,21 +74,35 @@ export function MessageLimitRing({
 }
 
 /**
- * Warm yellow near-limit banner displayed attached above the chat input bar.
+ * Seamless warm-yellow near-limit wrapper around the chat input bar so the banner edges
+ * curve smoothly into the input pill without clipping hover popovers.
  */
-export function NearLimitBanner({ onNeedMore }: { onNeedMore: () => void }) {
+export function NearLimitBanner({
+  show = true,
+  onNeedMore,
+  children,
+}: {
+  show?: boolean;
+  onNeedMore: () => void;
+  children?: ReactNode;
+}) {
+  if (!show) return <>{children}</>;
+
   return (
-    <div className="flex items-center justify-between gap-2 bg-[#F5E28E] dark:bg-amber-900/50 border border-[#ead476] dark:border-amber-800/60 rounded-t-[24px] rounded-b-[26px] px-5 pt-2.5 pb-8 -mb-6 text-[13px] text-gray-900 dark:text-amber-100">
-      <div className="flex flex-wrap items-center gap-1.5">
-        <span>You’re getting close to today’s messages limit.</span>
-        <button
-          type="button"
-          onClick={onNeedMore}
-          className="font-bold text-gray-900 dark:text-amber-50 hover:opacity-80 underline underline-offset-2 inline-flex items-center gap-0.5 cursor-pointer"
-        >
-          Need more?
-        </button>
+    <div className="bg-[#F5E28E] dark:bg-amber-900/50 rounded-[26px]">
+      <div className="flex items-center justify-between gap-2 px-5 py-2.5 text-[13px] text-gray-900 dark:text-amber-100">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span>You’re getting close to today’s messages limit.</span>
+          <button
+            type="button"
+            onClick={onNeedMore}
+            className="font-bold text-gray-900 dark:text-amber-50 hover:opacity-80 underline underline-offset-2 inline-flex items-center gap-0.5 cursor-pointer"
+          >
+            Need more?
+          </button>
+        </div>
       </div>
+      {children}
     </div>
   );
 }

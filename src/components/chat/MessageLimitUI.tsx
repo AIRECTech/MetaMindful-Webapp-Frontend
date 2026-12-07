@@ -78,7 +78,7 @@ export function MessageLimitRing({
  */
 export function NearLimitBanner({ onNeedMore }: { onNeedMore: () => void }) {
   return (
-    <div className="flex items-center justify-between gap-2 bg-[#F4DF8B] dark:bg-amber-900/50 border border-[#ead373] dark:border-amber-800/60 border-b-0 rounded-t-[20px] px-4 pt-2.5 pb-4 -mb-3 text-[13px] text-gray-900 dark:text-amber-100">
+    <div className="flex items-center justify-between gap-2 bg-[#F5E28E] dark:bg-amber-900/50 border border-[#ead476] dark:border-amber-800/60 rounded-t-[24px] rounded-b-[26px] px-5 pt-2.5 pb-8 -mb-6 text-[13px] text-gray-900 dark:text-amber-100">
       <div className="flex flex-wrap items-center gap-1.5">
         <span>You’re getting close to today’s messages limit.</span>
         <button

@@ -165,6 +165,79 @@ export function PrivacyPolicyPage() {
                 Email: <a href="mailto:info@metamindful.ai" className="text-blue-600 dark:text-blue-400 hover:underline">info@metamindful.ai</a>
               </p>
             </section>
+
+            <section className="mb-8">
+              <h2 className="text-2xl font-semibold text-gray-900 dark:text-gray-100 mb-4">
+                Health Data and Wellness Notifications
+              </h2>
+              <p className="text-gray-700 dark:text-gray-300 leading-relaxed mb-4">
+                MetaMindful offers an optional Health Monitoring feature that uses health readings to provide personalized wellness notifications.
+              </p>
+
+              <h3 className="text-xl font-semibold text-gray-900 dark:text-gray-100 mt-6 mb-3">
+                Health data we access
+              </h3>
+              <p className="text-gray-700 dark:text-gray-300 leading-relaxed mb-4">
+                With your explicit permission, MetaMindful may read the following health data through Apple Health on iOS or Health Connect on Android, where supported:
+              </p>
+              <ul className="list-disc pl-6 text-gray-700 dark:text-gray-300 mb-4 space-y-2">
+                <li>Sleep data</li>
+                <li>Resting heart rate</li>
+                <li>Heart rate variability (HRV)</li>
+              </ul>
+              <p className="text-gray-700 dark:text-gray-300 leading-relaxed mb-4">
+                Access to these data types is optional and is only enabled when you turn on Health Monitoring and grant the relevant permissions.
+              </p>
+
+              <h3 className="text-xl font-semibold text-gray-900 dark:text-gray-100 mt-6 mb-3">
+                How health data is used
+              </h3>
+              <p className="text-gray-700 dark:text-gray-300 leading-relaxed mb-4">
+                Health data is used to identify shorter sleep periods and changes in resting heart rate or heart rate variability compared with your usual readings.
+              </p>
+              <p className="text-gray-700 dark:text-gray-300 leading-relaxed mb-4">
+                When relevant conditions are met, MetaMindful may generate a local wellness notification inviting you to check in with yourself.
+              </p>
+              <p className="text-gray-700 dark:text-gray-300 leading-relaxed mb-4">
+                The availability of these notifications depends on the health data provided by your connected health applications or compatible wearable devices.
+              </p>
+              <p className="text-gray-700 dark:text-gray-300 leading-relaxed mb-4">
+                Health data is not used to diagnose, treat, predict, or determine whether you have a mental or physical health condition.
+              </p>
+
+              <h3 className="text-xl font-semibold text-gray-900 dark:text-gray-100 mt-6 mb-3">
+                Background access
+              </h3>
+              <p className="text-gray-700 dark:text-gray-300 leading-relaxed mb-4">
+                On supported devices, MetaMindful may periodically read permitted health data in the background to provide wellness notifications while the app is not open.
+              </p>
+              <p className="text-gray-700 dark:text-gray-300 leading-relaxed mb-4">
+                Background access requires the relevant user permission and can be disabled at any time.
+              </p>
+
+              <h3 className="text-xl font-semibold text-gray-900 dark:text-gray-100 mt-6 mb-3">
+                Health data processing and sharing
+              </h3>
+              <p className="text-gray-700 dark:text-gray-300 leading-relaxed mb-4">
+                Health readings accessed through this feature are processed locally on your device and are not transmitted to MetaMindful servers.
+              </p>
+              <p className="text-gray-700 dark:text-gray-300 leading-relaxed mb-4">
+                Health data is not sold, shared for advertising or marketing, or used to train AI models.
+              </p>
+
+              <h3 className="text-xl font-semibold text-gray-900 dark:text-gray-100 mt-6 mb-3">
+                Managing and deleting health data
+              </h3>
+              <p className="text-gray-700 dark:text-gray-300 leading-relaxed mb-4">
+                You can disable Health Monitoring at any time through MetaMindful&apos;s settings.
+              </p>
+              <p className="text-gray-700 dark:text-gray-300 leading-relaxed mb-4">
+                You can also manage or revoke individual health data permissions through Apple Health or Android Health Connect.
+              </p>
+              <p className="text-gray-700 dark:text-gray-300 leading-relaxed">
+                Health records held by your connected health applications remain subject to those applications&apos; own data retention and deletion practices.
+              </p>
+            </section>
           </div>
         </div>
       </div>

@@ -2,7 +2,7 @@ import type { PropsWithChildren } from "react";
 import { useEffect, useState } from "react";
 import { Toaster } from "react-hot-toast";
 import { useQueryClient } from "@tanstack/react-query";
-import { useLocation } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { Sidebar } from "./Sidebar";
 import { Topbar } from "./Topbar";
 import { GuestTopbar } from "./GuestTopbar";
@@ -15,6 +15,7 @@ import { SmartAppBanner } from "./SmartAppBanner";
 
 export function AppShell({ children }: PropsWithChildren) {
   const location = useLocation();
+  const navigate = useNavigate();
   const queryClient = useQueryClient();
 
   // Re-evaluate auth state on every route change so navigating from login→guest
@@ -38,12 +39,61 @@ export function AppShell({ children }: PropsWithChildren) {
           duration: 5000,
         });
 
+        // Also show native Chrome/browser desktop notification in foreground
+        if (typeof window !== "undefined" && "Notification" in window && Notification.permission === "granted") {
+          try {
+            const browserNotif = new Notification(notification.title || "MetaMindful", {
+              body: notification.body,
+              icon: "/logo.png",
+              tag: notification.id || undefined,
+              data: notification.data,
+            });
+            browserNotif.onclick = () => {
+              window.focus();
+              const threadId = notification.data?.threadId;
+              if (threadId) {
+                navigate(`/user/chat/${threadId}`);
+              }
+              browserNotif.close();
+            };
+          } catch (notifErr) {
+            console.warn("Could not show browser notification:", notifErr);
+          }
+        }
+
         // Trigger a refetch of notifications to update the bell
         queryClient.invalidateQueries({ queryKey: ["notifications"] });
+
+        // Refresh the open chat thread & sidebar list in real time
+        const notifThreadId = notification.data?.threadId;
+        if (notifThreadId) {
+          queryClient.invalidateQueries({ queryKey: ["thread", notifThreadId] });
+          queryClient.invalidateQueries({ queryKey: ["threads"] });
+        }
       }).catch((error) => {
         console.error("Failed to initialize push notifications:", error);
       });
     }
+  }, [authenticated, isGuest, queryClient, navigate]);
+
+  // Also refresh thread & notifications when service worker receives a background push
+  useEffect(() => {
+    if (!authenticated || isGuest || typeof navigator === "undefined" || !("serviceWorker" in navigator)) {
+      return;
+    }
+    const handleSwMessage = (event: MessageEvent) => {
+      if (event.data?.type === "PUSH_NOTIFICATION_RECEIVED") {
+        queryClient.invalidateQueries({ queryKey: ["notifications"] });
+        if (event.data.threadId) {
+          queryClient.invalidateQueries({ queryKey: ["thread", event.data.threadId] });
+          queryClient.invalidateQueries({ queryKey: ["threads"] });
+        }
+      }
+    };
+    navigator.serviceWorker.addEventListener("message", handleSwMessage);
+    return () => {
+      navigator.serviceWorker.removeEventListener("message", handleSwMessage);
+    };
   }, [authenticated, isGuest, queryClient]);
 
   return (

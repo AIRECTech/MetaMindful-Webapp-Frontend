@@ -35,6 +35,8 @@ function initializeFirebase(config) {
       console.log('[firebase-messaging-sw.js] Received background message:', payload);
       
       const notificationTitle = payload.notification?.title || payload.data?.title || 'New Notification';
+      const threadId = payload.data?.threadId;
+      const defaultRoute = threadId ? `/user/chat/${threadId}` : '/user';
       const notificationOptions = {
         body: payload.notification?.body || payload.data?.body || '',
         icon: '/logo.png',
@@ -42,12 +44,22 @@ function initializeFirebase(config) {
         image: payload.notification?.image,
         data: {
           ...payload.data,
-          click_action: payload.data?.click_action || payload.fcmOptions?.link || '/user',
+          click_action: payload.data?.click_action || payload.fcmOptions?.link || defaultRoute,
         },
         tag: payload.data?.notificationId || 'notification',
         requireInteraction: false,
         silent: false,
       };
+
+      // Notify any open tabs so they refresh the thread in real time
+      clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
+        for (const client of clientList) {
+          client.postMessage({
+            type: 'PUSH_NOTIFICATION_RECEIVED',
+            threadId: threadId || null,
+          });
+        }
+      });
 
       // Show notification
       return self.registration.showNotification(notificationTitle, notificationOptions);
@@ -87,9 +99,10 @@ self.addEventListener('notificationclick', (event) => {
   event.notification.close();
 
   // Get the URL to open from the notification data
-  const urlToOpen = event.notification.data?.click_action || 
-                    event.notification.data?.url || 
-                    '/user';
+  const threadId = event.notification.data?.threadId;
+  const urlToOpen = event.notification.data?.click_action ||
+                    event.notification.data?.url ||
+                    (threadId ? `/user/chat/${threadId}` : '/user');
 
   // Check if there's an existing client window
   event.waitUntil(

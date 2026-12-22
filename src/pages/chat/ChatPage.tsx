@@ -239,6 +239,17 @@ export function ChatPage() {
     // any messages that might be in the database but not in the bootstrap data (like the initial greeting)
     // or to get the latest chat counts/limits.
     enabled: !!id,
+    refetchInterval: (query) => {
+      const data = query.state.data as Thread | undefined;
+      const msgs = data?.messages || [];
+      const lastMsg = msgs[msgs.length - 1];
+      const dueStr = lastMsg?.scheduledCheckin?.due_at_utc;
+      if (!dueStr) return false;
+      const dueMs = new Date(dueStr).getTime();
+      if (Number.isNaN(dueMs)) return false;
+      // Poll every 10s starting 60s before due_at_utc until the wake-up reply arrives
+      return Date.now() >= dueMs - 60_000 ? 10_000 : false;
+    },
     refetchOnMount: true,
     refetchOnWindowFocus: false,
     staleTime: 0, // Always refetch on mount to ensure fresh data

@@ -30,9 +30,9 @@ export function AppShell({ children }: PropsWithChildren) {
     setAuthenticated(isAuthenticated());
   }, [location.pathname]);
 
-  // Initialize push notifications when user is authenticated (only for real users)
+  // Initialize push notifications when user is authenticated (including guest sessions)
   useEffect(() => {
-    if (authenticated && !isGuest) {
+    if (authenticated) {
       initializePushNotifications((notification) => {
         // Show toast notification when received in foreground
         toast.success(notification.title + ": " + notification.body, {
@@ -52,7 +52,7 @@ export function AppShell({ children }: PropsWithChildren) {
               window.focus();
               const threadId = notification.data?.threadId;
               if (threadId) {
-                navigate(`/user/chat/${threadId}`);
+                navigate(isGuest ? `/guest/${threadId}` : `/user/chat/${threadId}`);
               }
               browserNotif.close();
             };
@@ -78,7 +78,7 @@ export function AppShell({ children }: PropsWithChildren) {
 
   // Also refresh thread & notifications when service worker receives a background push
   useEffect(() => {
-    if (!authenticated || isGuest || typeof navigator === "undefined" || !("serviceWorker" in navigator)) {
+    if (!authenticated || typeof navigator === "undefined" || !("serviceWorker" in navigator)) {
       return;
     }
     const handleSwMessage = (event: MessageEvent) => {

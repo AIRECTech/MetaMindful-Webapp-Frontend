@@ -2,7 +2,12 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, useEffect, useRef } from "react";
 import { useParams, useNavigate, Link, useLocation } from "react-router-dom";
 import { toast } from "react-hot-toast";
-import { X, RefreshCw, ThumbsUp, ThumbsDown, ListTodo, SendHorizontal } from "lucide-react";
+import { X, RefreshCw, ThumbsUp, ThumbsDown, ListTodo } from "lucide-react";
+import {
+  SendOrStopButton,
+  useVoiceInput,
+  VoiceMicOrWaveform,
+} from "../../components/chat/VoiceInput";
 import { api } from "../../lib/api";
 import { extractErrorMessage } from "../../lib/errors";
 import { logAnalyticsEvent } from "../../lib/firebase";
@@ -65,6 +70,11 @@ export function ChatPage() {
   const location = useLocation();
   const [message, setMessage] = useState("");
   const [isSending, setIsSending] = useState(false);
+  const voiceInput = useVoiceInput({
+    value: message,
+    onChange: setMessage,
+    disabled: isSending,
+  });
   const [expandedReminders, setExpandedReminders] = useState<Record<string, boolean>>({});
   const isSendingRef = useRef(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -1810,20 +1820,18 @@ export function ChatPage() {
                         allowance={limitState.allowance}
                       />
                     )}
-                  {/* <button
-                    type="button"
-                    className="p-2 text-gray-400 hover:text-gray-650 transition"
-                    title="Voice input (Not active)"
-                  >
-                    <Mic className="h-5 w-5" />
-                  </button> */}
-                    <button
-                      onClick={handleSend}
-                      disabled={!message.trim() || isSending}
-                      className="bg-[#F4DF8B] hover:bg-[#F0D468] p-2 rounded-full disabled:opacity-50 disabled:cursor-not-allowed transition flex-shrink-0 flex items-center justify-center h-9 w-9"
-                    >
-                      <SendHorizontal className="h-4.5 w-4.5 text-[#5C4E22]" />
-                    </button>
+                    <VoiceMicOrWaveform
+                      isRecording={voiceInput.isRecording}
+                      audioLevels={voiceInput.audioLevels}
+                      onStart={voiceInput.startRecording}
+                      disabled={isSending}
+                    />
+                    <SendOrStopButton
+                      isRecording={voiceInput.isRecording}
+                      onStop={voiceInput.stopRecording}
+                      onSend={handleSend}
+                      canSend={Boolean(message.trim()) && !isSending}
+                    />
                   </div>
                 </div>
                 </NearLimitBanner>

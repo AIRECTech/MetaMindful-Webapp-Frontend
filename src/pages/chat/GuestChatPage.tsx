@@ -2,7 +2,12 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState, useEffect, useRef } from "react";
 import { useParams, useNavigate, Link, useSearchParams } from "react-router-dom";
 import { toast } from "react-hot-toast";
-import { X, SendHorizontal, ArrowRight } from "lucide-react";
+import { X, ArrowRight } from "lucide-react";
+import {
+  SendOrStopButton,
+  useVoiceInput,
+  VoiceMicOrWaveform,
+} from "../../components/chat/VoiceInput";
 import { api } from "../../lib/api";
 import { extractErrorMessage } from "../../lib/errors";
 import { logAnalyticsEvent } from "../../lib/firebase";
@@ -53,6 +58,11 @@ export function GuestChatPage() {
   const [message, setMessage] = useState("");
   const [messages] = useState<Message[]>([]);
   const [isLoading, setIsLoading] = useState(false);
+  const voiceInput = useVoiceInput({
+    value: message,
+    onChange: setMessage,
+    disabled: isLoading,
+  });
 
   useTimeOnScreen("guest-chat", "GuestChatPage");
   const [threadId] = useState<string | null>(null);
@@ -657,13 +667,18 @@ export function GuestChatPage() {
                           allowance={limitState.allowance}
                         />
                       )}
-                      <button
-                        onClick={handleSend}
-                        disabled={!message.trim() || isLoading}
-                        className="bg-[#F4DF8B] hover:bg-[#F0D468] p-2 rounded-full disabled:opacity-50 disabled:cursor-not-allowed transition flex-shrink-0 flex items-center justify-center h-9 w-9"
-                      >
-                        <SendHorizontal className="h-4.5 w-4.5 text-[#5C4E22]" />
-                      </button>
+                      <VoiceMicOrWaveform
+                        isRecording={voiceInput.isRecording}
+                        audioLevels={voiceInput.audioLevels}
+                        onStart={voiceInput.startRecording}
+                        disabled={isLoading}
+                      />
+                      <SendOrStopButton
+                        isRecording={voiceInput.isRecording}
+                        onStop={voiceInput.stopRecording}
+                        onSend={handleSend}
+                        canSend={Boolean(message.trim()) && !isLoading}
+                      />
                     </div>
                   </div>
                   </NearLimitBanner>

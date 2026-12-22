@@ -23,58 +23,81 @@ export function AppShell({ children }: PropsWithChildren) {
   const [showSidebar, setShowSidebar] = useState(() => isAuthenticated());
   const [isGuest, setIsGuest] = useState(() => isGuestUser());
   const [authenticated, setAuthenticated] = useState(() => isAuthenticated());
+  const [showEnableNotifPrompt, setShowEnableNotifPrompt] = useState(() =>
+    typeof window !== "undefined" &&
+    "Notification" in window &&
+    Notification.permission === "default"
+  );
 
   useEffect(() => {
-    setShowSidebar(isAuthenticated());
-    setIsGuest(isGuestUser());
-    setAuthenticated(isAuthenticated());
+    const syncAuth = () => {
+      setShowSidebar(isAuthenticated());
+      setIsGuest(isGuestUser());
+      setAuthenticated(isAuthenticated());
+    };
+    syncAuth();
+    window.addEventListener("storage", syncAuth);
+    const interval = setInterval(syncAuth, 2000);
+    return () => {
+      window.removeEventListener("storage", syncAuth);
+      clearInterval(interval);
+    };
   }, [location.pathname]);
+
+  const handlePushNotification = (notification: any) => {
+    // Show toast notification when received in foreground
+    toast.success(notification.title + ": " + notification.body, {
+      duration: 5000,
+    });
+
+    // Also show native Chrome/browser desktop notification in foreground
+    if (typeof window !== "undefined" && "Notification" in window && Notification.permission === "granted") {
+      try {
+        const browserNotif = new Notification(notification.title || "MetaMindful", {
+          body: notification.body,
+          icon: "/logo.png",
+          tag: notification.id || undefined,
+          data: notification.data,
+        });
+        browserNotif.onclick = () => {
+          window.focus();
+          const threadId = notification.data?.threadId;
+          if (threadId) {
+            navigate(isGuest ? `/guest/${threadId}` : `/user/chat/${threadId}`);
+          }
+          browserNotif.close();
+        };
+      } catch (notifErr) {
+        console.warn("Could not show browser notification:", notifErr);
+      }
+    }
+
+    // Trigger a refetch of notifications to update the bell
+    queryClient.invalidateQueries({ queryKey: ["notifications"] });
+
+    // Refresh the open chat thread & sidebar list in real time
+    const notifThreadId = notification.data?.threadId;
+    if (notifThreadId) {
+      queryClient.invalidateQueries({ queryKey: ["thread", notifThreadId] });
+      queryClient.invalidateQueries({ queryKey: ["threads"] });
+    }
+  };
 
   // Initialize push notifications when user is authenticated (including guest sessions)
   useEffect(() => {
-    if (authenticated) {
-      initializePushNotifications((notification) => {
-        // Show toast notification when received in foreground
-        toast.success(notification.title + ": " + notification.body, {
-          duration: 5000,
-        });
-
-        // Also show native Chrome/browser desktop notification in foreground
-        if (typeof window !== "undefined" && "Notification" in window && Notification.permission === "granted") {
-          try {
-            const browserNotif = new Notification(notification.title || "MetaMindful", {
-              body: notification.body,
-              icon: "/logo.png",
-              tag: notification.id || undefined,
-              data: notification.data,
-            });
-            browserNotif.onclick = () => {
-              window.focus();
-              const threadId = notification.data?.threadId;
-              if (threadId) {
-                navigate(isGuest ? `/guest/${threadId}` : `/user/chat/${threadId}`);
-              }
-              browserNotif.close();
-            };
-          } catch (notifErr) {
-            console.warn("Could not show browser notification:", notifErr);
-          }
-        }
-
-        // Trigger a refetch of notifications to update the bell
-        queryClient.invalidateQueries({ queryKey: ["notifications"] });
-
-        // Refresh the open chat thread & sidebar list in real time
-        const notifThreadId = notification.data?.threadId;
-        if (notifThreadId) {
-          queryClient.invalidateQueries({ queryKey: ["thread", notifThreadId] });
-          queryClient.invalidateQueries({ queryKey: ["threads"] });
-        }
-      }).catch((error) => {
+    if (authenticated && typeof window !== "undefined" && "Notification" in window && Notification.permission === "granted") {
+      initializePushNotifications(handlePushNotification).catch((error) => {
         console.error("Failed to initialize push notifications:", error);
       });
     }
   }, [authenticated, isGuest, queryClient, navigate]);
+
+  const handleEnableNotificationsClick = async () => {
+    await initializePushNotifications(handlePushNotification);
+    if ("Notification" in window) {
+      setShowEnableNotifPrompt(Notification.permission === "default");
+    }
+  };
 
   // Also refresh thread & notifications when service worker receives a background push
   useEffect(() => {
@@ -113,6 +136,27 @@ export function AppShell({ children }: PropsWithChildren) {
           {/* App Clip banner — shown on all pages when in a clip session */}
           <AppClipBanner />
           <SmartAppBanner />
+          {authenticated && showEnableNotifPrompt && (
+            <div className="bg-amber-50 dark:bg-amber-900/30 border-b border-amber-200 dark:border-amber-800 px-4 py-2 flex items-center justify-between gap-3 text-xs text-amber-900 dark:text-amber-100 z-30">
+              <span>Enable browser notifications to receive check-in reminders.</span>
+              <div className="flex items-center gap-2 flex-shrink-0">
+                <button
+                  type="button"
+                  onClick={handleEnableNotificationsClick}
+                  className="px-3 py-1 rounded-full bg-[#FACC15] hover:bg-[#EAB308] text-black font-medium transition"
+                >
+                  Enable
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowEnableNotifPrompt(false)}
+                  className="text-amber-700 dark:text-amber-300 hover:underline"
+                >
+                  Dismiss
+                </button>
+              </div>
+            </div>
+          )}
           <div className="flex flex-1 relative overflow-hidden">
             {showSidebar ? <Sidebar /> : null}
           <div className="flex-1 flex flex-col overflow-hidden">

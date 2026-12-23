@@ -83,13 +83,25 @@ export function AppShell({ children }: PropsWithChildren) {
     }
   };
 
-  // Initialize push notifications when user is authenticated (including guest sessions)
+  // Initialize push notifications when user is authenticated (including guest sessions).
+  // Automatically asks for permission if still "default", and registers token if "granted".
   useEffect(() => {
-    if (authenticated && typeof window !== "undefined" && "Notification" in window && Notification.permission === "granted") {
-      initializePushNotifications(handlePushNotification).catch((error) => {
+    if (!authenticated || typeof window === "undefined" || !("Notification" in window)) {
+      return;
+    }
+    if (Notification.permission === "denied") {
+      setShowEnableNotifPrompt(false);
+      return;
+    }
+    initializePushNotifications(handlePushNotification)
+      .then(() => {
+        if ("Notification" in window) {
+          setShowEnableNotifPrompt(Notification.permission === "default");
+        }
+      })
+      .catch((error) => {
         console.error("Failed to initialize push notifications:", error);
       });
-    }
   }, [authenticated, isGuest, queryClient, navigate]);
 
   const handleEnableNotificationsClick = async () => {

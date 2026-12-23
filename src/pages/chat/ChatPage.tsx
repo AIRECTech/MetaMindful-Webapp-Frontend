@@ -9,6 +9,7 @@ import {
   VoiceMicOrWaveform,
 } from "../../components/chat/VoiceInput";
 import { api } from "../../lib/api";
+import { postChatStream } from "../../lib/chatStream";
 import { extractErrorMessage } from "../../lib/errors";
 import { logAnalyticsEvent } from "../../lib/firebase";
 import { useTimeOnScreen } from "../../hooks/useTimeOnScreen";
@@ -70,6 +71,7 @@ export function ChatPage() {
   const location = useLocation();
   const [message, setMessage] = useState("");
   const [isSending, setIsSending] = useState(false);
+  const [liveStatus, setLiveStatus] = useState<string | null>(null);
   const voiceInput = useVoiceInput({
     value: message,
     onChange: setMessage,
@@ -384,24 +386,23 @@ export function ChatPage() {
     mutationFn: async (text: string) => {
       // Ensure user has a token (generate guest token if needed)
       await ensureToken();
+      setLiveStatus(null);
 
-      const res = await api.post("/threads/chat", {
-        threadId: id,
-        message: text,
-      }, {
-        timeout: 300000 // 5 minute timeout for AI response
-      });
-
-      if (res.data?.code === 429) {
-        updateFromLimitState(res.data?.data?.messageLimit);
-        const limitErr: any = new Error(res.data?.message || "Message limit reached");
-        limitErr.response = { status: 429, data: res.data };
-        throw limitErr;
-      }
-
-      return res.data.data;
+      return postChatStream(
+        {
+          threadId: id,
+          message: text,
+        },
+        {
+          timeoutMs: 300000, // 5 minute timeout for AI response
+          onProgress: (label) => {
+            setLiveStatus(label);
+          },
+        }
+      );
     },
     onSuccess: (data, variables) => {
+      setLiveStatus(null);
       setIsSending(false);
       isSendingRef.current = false;
 
@@ -710,10 +711,12 @@ export function ChatPage() {
       isSendingRef.current = false;
     },
     onSettled: () => {
+      setLiveStatus(null);
       setIsSending(false);
       isSendingRef.current = false;
     },
     onError: (error: any, variables: string) => {
+      setLiveStatus(null);
       setIsSending(false);
       isSendingRef.current = false;
 
@@ -1552,12 +1555,17 @@ export function ChatPage() {
               {/* Loading indicator while waiting for response */}
               {isSending && (
                 <div className="flex justify-start">
-                  <div className="text-gray-600 dark:text-gray-400 rounded-2xl px-4 py-3">
+                  <div className="text-gray-600 dark:text-gray-400 rounded-2xl px-4 py-3 flex items-center gap-2.5">
                     <div className="flex gap-1">
                       <div className="w-2 h-2 bg-gray-400 dark:bg-gray-500 rounded-full animate-bounce" style={{ animationDelay: "0ms" }}></div>
                       <div className="w-2 h-2 bg-gray-400 dark:bg-gray-500 rounded-full animate-bounce" style={{ animationDelay: "150ms" }}></div>
                       <div className="w-2 h-2 bg-gray-400 dark:bg-gray-500 rounded-full animate-bounce" style={{ animationDelay: "300ms" }}></div>
                     </div>
+                    {liveStatus && (
+                      <span className="text-sm text-gray-500 dark:text-gray-400">
+                        {liveStatus}
+                      </span>
+                    )}
                   </div>
                 </div>
               )}

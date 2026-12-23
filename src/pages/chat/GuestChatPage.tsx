@@ -9,6 +9,7 @@ import {
   VoiceMicOrWaveform,
 } from "../../components/chat/VoiceInput";
 import { api } from "../../lib/api";
+import { postChatStream } from "../../lib/chatStream";
 import { extractErrorMessage } from "../../lib/errors";
 import { logAnalyticsEvent } from "../../lib/firebase";
 import { useTimeOnScreen } from "../../hooks/useTimeOnScreen";
@@ -58,6 +59,7 @@ export function GuestChatPage() {
   const [message, setMessage] = useState("");
   const [messages] = useState<Message[]>([]);
   const [isLoading, setIsLoading] = useState(false);
+  const [liveStatus, setLiveStatus] = useState<string | null>(null);
   const voiceInput = useVoiceInput({
     value: message,
     onChange: setMessage,
@@ -196,18 +198,19 @@ export function GuestChatPage() {
   const createThread = useMutation({
     mutationFn: async (messageToSend?: string) => {
       const msg = messageToSend || pendingMessage;
-      const res = await api.post("/threads/chat", { message: msg }, {
-        timeout: 300000 // 5 minute timeout for AI response
-      });
-      if (res.data?.code === 429) {
-        updateFromLimitState(res.data?.data?.messageLimit);
-        const limitErr: any = new Error(res.data?.message || "Message limit reached");
-        limitErr.response = { status: 429, data: res.data };
-        throw limitErr;
-      }
-      return res.data.data;
+      setLiveStatus(null);
+      return postChatStream(
+        { message: msg },
+        {
+          timeoutMs: 300000, // 5 minute timeout for AI response
+          onProgress: (label) => {
+            setLiveStatus(label);
+          },
+        }
+      );
     },
     onSuccess: (data) => {
+      setLiveStatus(null);
       if (data?.messageLimit) {
         updateFromLimitState(data.messageLimit);
       }
@@ -306,6 +309,7 @@ export function GuestChatPage() {
       setPendingMessage(null);
     },
     onError: (error: any) => {
+      setLiveStatus(null);
       localStorage.removeItem("suggestion_used_guest_new");
       const statusCode = error.response?.status || error.response?.data?.code;
       if (statusCode === 429) {
@@ -483,7 +487,7 @@ export function GuestChatPage() {
                 <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: "150ms" }}></div>
                 <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: "300ms" }}></div>
               </div>
-              <p className="text-gray-500">Setting up your chat...</p>
+              <p className="text-gray-500">{liveStatus || "Setting up your chat..."}</p>
             </div>
           ) : (
             <div className="text-left max-w-lg md:max-w-2xl w-full mx-auto my-auto flex flex-col items-start py-2">

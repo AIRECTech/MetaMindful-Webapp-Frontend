@@ -9,6 +9,7 @@ import {
   VoiceMicOrWaveform,
 } from "../../components/chat/VoiceInput";
 import { api } from "../../lib/api";
+import { postChatStream } from "../../lib/chatStream";
 import { extractErrorMessage } from "../../lib/errors";
 import { logAnalyticsEvent } from "../../lib/firebase";
 import { useTimeOnScreen } from "../../hooks/useTimeOnScreen";
@@ -47,6 +48,7 @@ export function NewChatPage() {
   const [message, setMessage] = useState("");
   const [messages, setMessages] = useState<Message[]>([]);
   const [isLoading, setIsLoading] = useState(false);
+  const [liveStatus, setLiveStatus] = useState<string | null>(null);
   const voiceInput = useVoiceInput({
     value: message,
     onChange: setMessage,
@@ -121,24 +123,36 @@ export function NewChatPage() {
 
   const createThread = async (initialMessage: string) => {
     try {
+      setLiveStatus(null);
       setIsLoading(true);
       await ensureToken();
 
-      const res = await api.post("/threads/chat", { message: initialMessage }, {
-        timeout: 300000 // 5 minute timeout for AI response
-      });
-      if (res.data?.code === 429) {
-        updateFromLimitState(res.data?.data?.messageLimit);
-        const latestLimit = res.data?.data?.messageLimit;
-        if (latestLimit && !latestLimit.isWaitingForReset && !latestLimit.isHardLocked) {
-          if (latestLimit.nextExpansion === "gate_1") setShowGate1Modal(true);
-          else if (latestLimit.nextExpansion === "gate_3") setShowGate3Modal(true);
+      let chatResponse: any;
+      try {
+        chatResponse = await postChatStream(
+          { message: initialMessage },
+          {
+            timeoutMs: 300000, // 5 minute timeout for AI response
+            onProgress: (label) => {
+              setLiveStatus(label);
+            },
+          }
+        );
+      } catch (err: any) {
+        if (err.response?.status === 429 || err.response?.data?.code === 429) {
+          const latestLimit = err.response?.data?.data?.messageLimit;
+          updateFromLimitState(latestLimit);
+          if (latestLimit && !latestLimit.isWaitingForReset && !latestLimit.isHardLocked) {
+            if (latestLimit.nextExpansion === "gate_1") setShowGate1Modal(true);
+            else if (latestLimit.nextExpansion === "gate_3") setShowGate3Modal(true);
+          }
+          setMessages([]);
+          setLiveStatus(null);
+          setIsLoading(false);
+          return;
         }
-        setMessages([]);
-        setIsLoading(false);
-        return;
+        throw err;
       }
-      const chatResponse = res.data.data;
       if (chatResponse?.messageLimit) {
         updateFromLimitState(chatResponse.messageLimit);
       }
@@ -211,6 +225,7 @@ export function NewChatPage() {
       ]);
       setIsLoading(false);
     } finally {
+      setLiveStatus(null);
       setIsLoading(false);
     }
   };
@@ -282,7 +297,7 @@ export function NewChatPage() {
               <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: "150ms" }}></div>
               <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: "300ms" }}></div>
             </div>
-            <p className="text-gray-500">Setting up your chat...</p>
+            <p className="text-gray-500">{liveStatus || "Setting up your chat..."}</p>
           </div>
         ) : messages.some(m => m.isError) ? (
           <div className="text-center max-w-4xl w-full mt-32">

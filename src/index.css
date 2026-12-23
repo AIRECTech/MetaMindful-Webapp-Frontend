@@ -78,6 +78,34 @@ body {
   .no-scrollbar::-webkit-scrollbar {
     display: none;
   }
+
+  @keyframes statusFadeIn {
+    from {
+      opacity: 0;
+      transform: translateY(2px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  @keyframes dotWave {
+    0%, 80%, 100% {
+      opacity: 0.3;
+    }
+    40% {
+      opacity: 1;
+    }
+  }
+
+  .animate-status-fade {
+    animation: statusFadeIn 220ms ease-out forwards;
+  }
+
+  .animate-dot-wave {
+    animation: dotWave 1.2s infinite ease-in-out;
+  }
   .no-scrollbar {
     -ms-overflow-style: none;
     scrollbar-width: none;

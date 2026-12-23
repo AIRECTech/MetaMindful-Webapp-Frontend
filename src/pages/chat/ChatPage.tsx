@@ -1555,17 +1555,18 @@ export function ChatPage() {
               {/* Loading indicator while waiting for response */}
               {isSending && (
                 <div className="flex justify-start">
-                  <div className="text-gray-600 dark:text-gray-400 rounded-2xl px-4 py-3 flex items-center gap-2.5">
-                    <div className="flex gap-1">
-                      <div className="w-2 h-2 bg-gray-400 dark:bg-gray-500 rounded-full animate-bounce" style={{ animationDelay: "0ms" }}></div>
-                      <div className="w-2 h-2 bg-gray-400 dark:bg-gray-500 rounded-full animate-bounce" style={{ animationDelay: "150ms" }}></div>
-                      <div className="w-2 h-2 bg-gray-400 dark:bg-gray-500 rounded-full animate-bounce" style={{ animationDelay: "300ms" }}></div>
+                  <div className="px-4 py-3 flex items-center gap-2.5">
+                    <div className="flex items-center gap-1">
+                      <div className="w-1.5 h-1.5 bg-gray-500 dark:bg-gray-400 rounded-full animate-dot-wave" style={{ animationDelay: "0ms" }}></div>
+                      <div className="w-1.5 h-1.5 bg-gray-500 dark:bg-gray-400 rounded-full animate-dot-wave" style={{ animationDelay: "200ms" }}></div>
+                      <div className="w-1.5 h-1.5 bg-gray-500 dark:bg-gray-400 rounded-full animate-dot-wave" style={{ animationDelay: "400ms" }}></div>
                     </div>
-                    {liveStatus && (
-                      <span className="text-sm text-gray-500 dark:text-gray-400">
-                        {liveStatus}
-                      </span>
-                    )}
+                    <span
+                      key={liveStatus || "Thinking"}
+                      className="text-sm text-gray-400 dark:text-gray-500 animate-status-fade"
+                    >
+                      {liveStatus || "Thinking"}
+                    </span>
                   </div>
                 </div>
               )}

@@ -2,21 +2,20 @@
 importScripts('https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js');
 importScripts('https://www.gstatic.com/firebasejs/10.7.1/firebase-messaging-compat.js');
 
-// Firebase configuration - will be set via message from main thread
-// Fallback config (should match your .env values)
+// Public Firebase Web App config so the Service Worker initializes immediately
+// even when Chrome wakes it up in the background with no open tab.
 let firebaseConfig = {
-  apiKey: "YOUR_API_KEY",
+  apiKey: "AIzaSyCR5XCBS8Pl0YpSEta7JgrTi4tVNvOjUSY",
   authDomain: "metamindful.firebaseapp.com",
   projectId: "metamindful",
   storageBucket: "metamindful.appspot.com",
-  messagingSenderId: "YOUR_SENDER_ID",
-  appId: "YOUR_APP_ID"
+  messagingSenderId: "738813463648",
+  appId: "1:738813463648:web:a7c7e8282abe0cf83d8705",
 };
 
 let messaging = null;
 let isInitialized = false;
 
-// Initialize Firebase
 function initializeFirebase(config) {
   if (isInitialized) {
     return;
@@ -26,15 +25,14 @@ function initializeFirebase(config) {
     if (!firebase.apps.length) {
       firebase.initializeApp(config);
     }
-    
-    // Get messaging instance
+
     messaging = firebase.messaging();
-    
-    // Set up background message handler
+
+    // Handles data-only background messages
     messaging.onBackgroundMessage((payload) => {
       console.log('[firebase-messaging-sw.js] Received background message:', payload);
-      
-      const notificationTitle = payload.notification?.title || payload.data?.title || 'New Notification';
+
+      const notificationTitle = payload.notification?.title || payload.data?.title || 'MetaMindful';
       const threadId = payload.data?.threadId;
       const defaultRoute = threadId ? `/user/chat/${threadId}` : '/user';
       const notificationOptions = {
@@ -51,7 +49,6 @@ function initializeFirebase(config) {
         silent: false,
       };
 
-      // Notify any open tabs so they refresh the thread in real time
       clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
         for (const client of clientList) {
           client.postMessage({
@@ -61,10 +58,9 @@ function initializeFirebase(config) {
         }
       });
 
-      // Show notification
       return self.registration.showNotification(notificationTitle, notificationOptions);
     });
-    
+
     isInitialized = true;
     console.log('[firebase-messaging-sw.js] Firebase initialized successfully');
   } catch (error) {
@@ -72,18 +68,41 @@ function initializeFirebase(config) {
   }
 }
 
-// Listen for config from main thread
+// Initialize synchronously on Service Worker startup so background pushes
+// work even after Chrome terminates the SW or closes all tabs.
+initializeFirebase(firebaseConfig);
+
+// Allow main thread to override config if needed
 self.addEventListener('message', (event) => {
-  if (event.data && event.data.type === 'FIREBASE_CONFIG') {
+  if (event.data && event.data.type === 'FIREBASE_CONFIG' && event.data.config?.apiKey) {
     firebaseConfig = event.data.config;
     initializeFirebase(firebaseConfig);
   }
 });
 
-// Try to initialize on install (with fallback config)
-self.addEventListener('install', (event) => {
+// Notify open tabs to refresh thread in real time even when FCM handles
+// webpush.notification display directly.
+self.addEventListener('push', (event) => {
+  try {
+    const payload = event.data?.json();
+    const threadId = payload?.data?.threadId || null;
+    event.waitUntil(
+      clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
+        for (const client of clientList) {
+          client.postMessage({
+            type: 'PUSH_NOTIFICATION_RECEIVED',
+            threadId,
+          });
+        }
+      })
+    );
+  } catch {
+    // Non-JSON push payload; ignore
+  }
+});
+
+self.addEventListener('install', () => {
   console.log('[firebase-messaging-sw.js] Service worker installing');
-  // Don't initialize here - wait for config from main thread
   self.skipWaiting();
 });
 
@@ -95,40 +114,34 @@ self.addEventListener('activate', (event) => {
 // Handle notification clicks
 self.addEventListener('notificationclick', (event) => {
   console.log('[firebase-messaging-sw.js] Notification click received:', event);
-  
+
   event.notification.close();
 
-  // Get the URL to open from the notification data
   const threadId = event.notification.data?.threadId;
-  const urlToOpen = event.notification.data?.click_action ||
-                    event.notification.data?.url ||
-                    (threadId ? `/user/chat/${threadId}` : '/user');
+  const urlToOpen =
+    event.notification.data?.click_action ||
+    event.notification.data?.url ||
+    event.notification.data?.FCM_MSG?.fcmOptions?.link ||
+    (threadId ? `/user/chat/${threadId}` : '/user');
 
-  // Check if there's an existing client window
   event.waitUntil(
     clients.matchAll({
       type: 'window',
-      includeUncontrolled: true
+      includeUncontrolled: true,
     }).then((clientList) => {
-      // If there's already a window open, focus it
       for (let i = 0; i < clientList.length; i++) {
         const client = clientList[i];
         const clientUrl = new URL(client.url);
         const targetUrl = new URL(urlToOpen, self.location.origin);
-        
+
         if (clientUrl.pathname === targetUrl.pathname && 'focus' in client) {
           return client.focus();
         }
       }
-      // Otherwise, open a new window
+
       if (clients.openWindow) {
         return clients.openWindow(urlToOpen);
       }
     })
   );
-});
-
-// Handle notification close
-self.addEventListener('notificationclose', (event) => {
-  console.log('[firebase-messaging-sw.js] Notification closed:', event);
 });

@@ -1,4 +1,5 @@
 import { api } from "./api";
+import { getDeviceId } from "./auth";
 import { requestNotificationPermission, setupForegroundMessageHandler, registerServiceWorker, logAnalyticsEvent } from "./firebase";
 
 export interface Notification {
@@ -31,11 +32,21 @@ export interface UnreadNotificationResponse extends NotificationListResponse {
  */
 export async function registerDeviceToken(token: string, deviceType: string = "web"): Promise<void> {
   try {
-    // Update user session with device token
-    await api.post("/users/sessions/device-token", {
-      deviceToken: token,
-      deviceType,
-    });
+    const deviceId = getDeviceId();
+    // Update user session with device token, scoped to this browser's deviceId
+    // so desktop Chrome, mobile Chrome, and mobile app don't overwrite each other.
+    await api.post(
+      "/users/sessions/device-token",
+      {
+        deviceToken: token,
+        deviceType,
+      },
+      {
+        headers: {
+          "X-Device-Id": deviceId,
+        },
+      }
+    );
   } catch (error) {
     console.error("Failed to register device token:", error);
     // Don't throw - token registration failure shouldn't break the app

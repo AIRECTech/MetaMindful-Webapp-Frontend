@@ -155,9 +155,12 @@ export async function requestNotificationPermission(): Promise<string | null> {
       return null;
     }
 
-    const permission = await Notification.requestPermission();
+    const permission =
+      Notification.permission === "granted"
+        ? "granted"
+        : await Notification.requestPermission();
     if (permission !== "granted") {
-      console.warn("Notification permission denied");
+      console.warn("Notification permission denied or dismissed:", permission);
       return null;
     }
 
@@ -197,6 +200,8 @@ export async function requestNotificationPermission(): Promise<string | null> {
   }
 }
 
+let foregroundUnsubscribe: (() => void) | null = null;
+
 /**
  * Set up message handler for foreground notifications
  */
@@ -209,7 +214,12 @@ export async function setupForegroundMessageHandler(
       return;
     }
 
-    onMessage(messagingInstance, (payload) => {
+    if (foregroundUnsubscribe) {
+      foregroundUnsubscribe();
+      foregroundUnsubscribe = null;
+    }
+
+    foregroundUnsubscribe = onMessage(messagingInstance, (payload) => {
       console.log("Message received in foreground:", payload);
       callback(payload);
     });

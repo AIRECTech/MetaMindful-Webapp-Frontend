@@ -50,25 +50,45 @@ export function AppShell({ children }: PropsWithChildren) {
       duration: 5000,
     });
 
-    // Also show native Chrome/browser desktop notification in foreground
+    // Also show native Chrome/browser notification in foreground.
+    // Use ServiceWorkerRegistration.showNotification first because Mobile Chrome
+    // throws "Illegal constructor" on `new Notification(...)`.
     if (typeof window !== "undefined" && "Notification" in window && Notification.permission === "granted") {
-      try {
-        const browserNotif = new Notification(notification.title || "MetaMindful", {
-          body: notification.body,
-          icon: "/logo.png",
-          tag: notification.id || undefined,
-          data: notification.data,
-        });
-        browserNotif.onclick = () => {
-          window.focus();
-          const threadId = notification.data?.threadId;
-          if (threadId) {
-            navigate(isGuest ? `/guest/${threadId}` : `/user/chat/${threadId}`);
-          }
-          browserNotif.close();
-        };
-      } catch (notifErr) {
-        console.warn("Could not show browser notification:", notifErr);
+      const notifTitle = notification.title || "MetaMindful";
+      const threadId = notification.data?.threadId;
+      const targetRoute = threadId
+        ? (isGuest ? `/guest/${threadId}` : `/user/chat/${threadId}`)
+        : (isGuest ? "/guest" : "/user");
+      const notifOptions: NotificationOptions = {
+        body: notification.body,
+        icon: "/logo.png",
+        badge: "/logo.png",
+        tag: notification.id || undefined,
+        data: {
+          ...notification.data,
+          click_action: targetRoute,
+        },
+      };
+
+      if ("serviceWorker" in navigator) {
+        navigator.serviceWorker.ready
+          .then((reg) => reg.showNotification(notifTitle, notifOptions))
+          .catch((notifErr) => {
+            console.warn("Could not show SW notification:", notifErr);
+          });
+      } else {
+        try {
+          const browserNotif = new Notification(notifTitle, notifOptions);
+          browserNotif.onclick = () => {
+            window.focus();
+            if (threadId) {
+              navigate(targetRoute);
+            }
+            browserNotif.close();
+          };
+        } catch (notifErr) {
+          console.warn("Could not show browser notification:", notifErr);
+        }
       }
     }
 

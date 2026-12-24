@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, useEffect, useRef } from "react";
 import { useParams, useNavigate, Link, useLocation } from "react-router-dom";
 import { toast } from "react-hot-toast";
-import { X, RefreshCw, ThumbsUp, ThumbsDown, ListTodo } from "lucide-react";
+import { X, RefreshCw, ThumbsUp, ThumbsDown, ListTodo, BellRing } from "lucide-react";
 import {
   SendOrStopButton,
   useVoiceInput,
@@ -62,6 +62,52 @@ interface Thread {
   messages: Message[];
   chatCount?: number;
   chatLimit?: number;
+}
+
+function formatScheduledCheckinSubtitle(checkin: NonNullable<Message["scheduledCheckin"]>): string {
+  const formatParts = (year: string, month: string, day: string, hour24: number, minute: string) => {
+    const period = hour24 >= 12 ? "PM" : "AM";
+    const hour12 = hour24 % 12 || 12;
+    return `${year}-${month}-${day} · ${hour12}:${minute} ${period}`;
+  };
+
+  if (checkin.due_at_utc) {
+    const date = new Date(checkin.due_at_utc);
+    if (!Number.isNaN(date.getTime())) {
+      try {
+        const parts = new Intl.DateTimeFormat("en-US", {
+          timeZone: checkin.timezone || undefined,
+          year: "numeric",
+          month: "2-digit",
+          day: "2-digit",
+          hour: "2-digit",
+          minute: "2-digit",
+          hour12: false,
+        }).formatToParts(date);
+        const map: Record<string, string> = {};
+        for (const p of parts) map[p.type] = p.value;
+        if (map.year && map.month && map.day && map.hour && map.minute) {
+          const h = parseInt(map.hour, 10) % 24;
+          return formatParts(map.year, map.month, map.day, h, map.minute);
+        }
+      } catch {
+        // Fallback to when / display_text below
+      }
+    }
+  }
+
+  if (checkin.when) {
+    const match = checkin.when.match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{1,2}):(\d{2})/);
+    if (match) {
+      return formatParts(match[1], match[2], match[3], parseInt(match[4], 10), match[5]);
+    }
+    return checkin.when;
+  }
+
+  return (checkin.display_text || "")
+    .replace(/^🔔\s*/u, "")
+    .replace(/^Check-in scheduled for\s*/i, "")
+    .replace(/\.$/, "");
 }
 
 export function ChatPage() {
@@ -1364,10 +1410,20 @@ export function ChatPage() {
                       />
                     )}
 
-                    {/* Render V3 inline scheduled check-in notice (only after backend persistence succeeds) */}
-                    {msg.scheduledCheckin?.display_text && (
-                      <div className="mt-2.5 inline-flex items-center gap-1.5 rounded-full bg-gray-100 dark:bg-gray-800 px-3 py-1 text-xs font-medium text-gray-600 dark:text-gray-300">
-                        <span>{msg.scheduledCheckin.display_text}</span>
+                    {/* Render V3 inline scheduled check-in card (only after backend persistence succeeds) */}
+                    {msg.scheduledCheckin && (msg.scheduledCheckin.due_at_utc || msg.scheduledCheckin.when || msg.scheduledCheckin.display_text) && (
+                      <div className="mt-3 inline-flex items-center gap-3.5 rounded-[24px] bg-[#F7F7F8] dark:bg-gray-800/80 border border-gray-200/80 dark:border-gray-700/80 pl-2.5 pr-6 py-2.5 max-w-full">
+                        <div className="w-10 h-10 rounded-xl bg-white dark:bg-gray-900/70 border border-gray-200/70 dark:border-gray-700 flex items-center justify-center flex-shrink-0">
+                          <BellRing className="w-5 h-5 text-gray-500 dark:text-gray-400" strokeWidth={1.75} />
+                        </div>
+                        <div className="flex flex-col min-w-0">
+                          <span className="text-[15px] font-medium text-gray-900 dark:text-gray-100 leading-tight">
+                            Check-in scheduled
+                          </span>
+                          <span className="text-[13.5px] text-gray-500 dark:text-gray-400 mt-0.5 leading-tight">
+                            {formatScheduledCheckinSubtitle(msg.scheduledCheckin)}
+                          </span>
+                        </div>
                       </div>
                     )}
 

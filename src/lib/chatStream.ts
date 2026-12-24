@@ -21,6 +21,7 @@ export function formatProgressActivity(activity: string): string {
 export interface ChatProgressEvent {
   activity: string;
   phase?: string;
+  label?: string;
 }
 
 export interface PostChatStreamOptions {
@@ -152,7 +153,10 @@ export async function postChatStream(
       if (parsed.event === "progress" && jsonData && typeof jsonData.activity === "string") {
         const phase = jsonData.phase;
         if (!phase || phase === "started" || lastShownActivity !== jsonData.activity) {
-          const label = formatProgressActivity(jsonData.activity);
+          const label =
+            typeof jsonData.label === "string" && jsonData.label.trim()
+              ? jsonData.label.trim()
+              : formatProgressActivity(jsonData.activity);
           if (label) {
             lastShownActivity = jsonData.activity;
             options.onProgress?.(label, jsonData);

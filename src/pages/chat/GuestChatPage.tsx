@@ -482,12 +482,14 @@ export function GuestChatPage() {
         <div className="flex-1 overflow-y-auto px-4 py-6 flex flex-col items-center justify-start md:justify-center min-h-0">
           {(generateToken.isLoading || (isLoading && !messages[0])) ? (
             <div className="text-center my-auto">
-              <div className="flex items-center justify-center gap-2 mb-4">
-                <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: "0ms" }}></div>
-                <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: "150ms" }}></div>
-                <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: "300ms" }}></div>
+              <div className="flex items-center justify-center gap-1.5 mb-4">
+                <div className="w-2 h-2 bg-gray-400 rounded-full animate-dot-wave" style={{ animationDelay: "0ms" }}></div>
+                <div className="w-2 h-2 bg-gray-400 rounded-full animate-dot-wave" style={{ animationDelay: "160ms" }}></div>
+                <div className="w-2 h-2 bg-gray-400 rounded-full animate-dot-wave" style={{ animationDelay: "320ms" }}></div>
               </div>
-              <p className="text-gray-500">{liveStatus || "Setting up your chat..."}</p>
+              <p key={liveStatus || "Setting up"} className="text-gray-500 animate-status-fade">
+                {liveStatus || "Setting up your chat..."}
+              </p>
             </div>
           ) : (
             <div className="text-left max-w-lg md:max-w-2xl w-full mx-auto my-auto flex flex-col items-start py-2">

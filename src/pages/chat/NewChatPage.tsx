@@ -292,12 +292,14 @@ export function NewChatPage() {
       <div className="flex-1 flex flex-col items-center pt-6 pb-12 px-4 min-h-min">
         {isLoading ? (
           <div className="text-center mt-32">
-            <div className="flex items-center justify-center gap-2 mb-4">
-              <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: "0ms" }}></div>
-              <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: "150ms" }}></div>
-              <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: "300ms" }}></div>
+            <div className="flex items-center justify-center gap-1.5 mb-4">
+              <div className="w-2 h-2 bg-gray-400 rounded-full animate-dot-wave" style={{ animationDelay: "0ms" }}></div>
+              <div className="w-2 h-2 bg-gray-400 rounded-full animate-dot-wave" style={{ animationDelay: "160ms" }}></div>
+              <div className="w-2 h-2 bg-gray-400 rounded-full animate-dot-wave" style={{ animationDelay: "320ms" }}></div>
             </div>
-            <p className="text-gray-500">{liveStatus || "Setting up your chat..."}</p>
+            <p key={liveStatus || "Setting up"} className="text-gray-500 animate-status-fade">
+              {liveStatus || "Setting up your chat..."}
+            </p>
           </div>
         ) : messages.some(m => m.isError) ? (
           <div className="text-center max-w-4xl w-full mt-32">

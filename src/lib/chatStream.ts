@@ -8,6 +8,16 @@ export const PROGRESS_ACTIVITY_LABELS: Record<string, string> = {
   planning_check_in: "Planning a check-in…",
 };
 
+export function formatProgressActivity(activity: string): string {
+  const key = activity.trim();
+  if (!key) return "";
+  if (PROGRESS_ACTIVITY_LABELS[key]) {
+    return PROGRESS_ACTIVITY_LABELS[key];
+  }
+  const readable = key.replace(/_/g, " ").replace(/\s+/g, " ").trim();
+  return `${readable.charAt(0).toUpperCase()}${readable.slice(1)}…`;
+}
+
 export interface ChatProgressEvent {
   activity: string;
   phase?: string;
@@ -126,6 +136,7 @@ export async function postChatStream(
     let buffer = "";
     let finalEnvelope: any = null;
     let streamErrorEnvelope: any = null;
+    let lastShownActivity: string | null = null;
 
     const handleFrame = (rawFrame: string) => {
       const parsed = parseSseFrame(rawFrame);
@@ -140,9 +151,10 @@ export async function postChatStream(
 
       if (parsed.event === "progress" && jsonData && typeof jsonData.activity === "string") {
         const phase = jsonData.phase;
-        if (!phase || phase === "started") {
-          const label = PROGRESS_ACTIVITY_LABELS[jsonData.activity];
+        if (!phase || phase === "started" || lastShownActivity !== jsonData.activity) {
+          const label = formatProgressActivity(jsonData.activity);
           if (label) {
+            lastShownActivity = jsonData.activity;
             options.onProgress?.(label, jsonData);
           }
         }

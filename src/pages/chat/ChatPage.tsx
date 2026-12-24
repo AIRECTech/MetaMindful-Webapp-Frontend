@@ -1558,8 +1558,8 @@ export function ChatPage() {
                   <div className="px-4 py-3 flex items-center gap-2.5">
                     <div className="flex items-center gap-1">
                       <div className="w-1.5 h-1.5 bg-gray-500 dark:bg-gray-400 rounded-full animate-dot-wave" style={{ animationDelay: "0ms" }}></div>
-                      <div className="w-1.5 h-1.5 bg-gray-500 dark:bg-gray-400 rounded-full animate-dot-wave" style={{ animationDelay: "200ms" }}></div>
-                      <div className="w-1.5 h-1.5 bg-gray-500 dark:bg-gray-400 rounded-full animate-dot-wave" style={{ animationDelay: "400ms" }}></div>
+                      <div className="w-1.5 h-1.5 bg-gray-500 dark:bg-gray-400 rounded-full animate-dot-wave" style={{ animationDelay: "160ms" }}></div>
+                      <div className="w-1.5 h-1.5 bg-gray-500 dark:bg-gray-400 rounded-full animate-dot-wave" style={{ animationDelay: "320ms" }}></div>
                     </div>
                     <span
                       key={liveStatus || "Thinking"}

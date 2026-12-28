@@ -1,0 +1,117 @@
+name: Deploy Web (Staging & Production)
+
+on:
+  push:
+    branches:
+      - staging
+      - main
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Target environment to deploy
+        required: true
+        default: staging
+        type: choice
+        options:
+          - staging
+          - production
+
+concurrency:
+  group: deploy-web-${{ github.event.inputs.environment || github.ref_name }}
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Determine target environment
+        id: target
+        shell: bash
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            ENV_NAME="${{ github.event.inputs.environment }}"
+          elif [ "${{ github.ref_name }}" = "main" ]; then
+            ENV_NAME="production"
+          else
+            ENV_NAME="staging"
+          fi
+
+          if [ "$ENV_NAME" = "production" ]; then
+            echo "env_name=production" >> "$GITHUB_OUTPUT"
+            echo "deploy_path=/var/www/chat.metamindful.ai" >> "$GITHUB_OUTPUT"
+            echo "api_url=https://backend.metamindful.ai/api/v1" >> "$GITHUB_OUTPUT"
+          else
+            echo "env_name=staging" >> "$GITHUB_OUTPUT"
+            echo "deploy_path=/var/www/chatstaging.metamindful.ai" >> "$GITHUB_OUTPUT"
+            echo "api_url=https://backendstaging.metamindful.ai/api/v1" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Write .env for ${{ steps.target.outputs.env_name }}
+        env:
+          ENV_NAME: ${{ steps.target.outputs.env_name }}
+          WEB_ENV_STAGING: ${{ secrets.WEB_ENV_STAGING }}
+          WEB_ENV_PRODUCTION: ${{ secrets.WEB_ENV_PRODUCTION }}
+        run: |
+          if [ "$ENV_NAME" = "production" ] && [ -n "$WEB_ENV_PRODUCTION" ]; then
+            printf '%s\n' "$WEB_ENV_PRODUCTION" > .env
+          elif [ "$ENV_NAME" = "staging" ] && [ -n "$WEB_ENV_STAGING" ]; then
+            printf '%s\n' "$WEB_ENV_STAGING" > .env
+          fi
+
+      - name: Build web bundle (${{ steps.target.outputs.env_name }})
+        env:
+          VITE_API_URL: ${{ steps.target.outputs.api_url }}
+        run: npm run build
+
+      - name: Deploy dist/ to ${{ steps.target.outputs.deploy_path }}
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_PORT: ${{ secrets.SSH_PORT || '22' }}
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSHPASS: ${{ secrets.SSH_PASSWORD }}
+          DEPLOY_PATH: ${{ steps.target.outputs.deploy_path }}
+        run: |
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
+          ssh-keyscan -p "$SSH_PORT" -H "$SSH_HOST" >> ~/.ssh/known_hosts
+
+          if [ -n "$SSH_PRIVATE_KEY" ]; then
+            printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/deploy_key
+            chmod 600 ~/.ssh/deploy_key
+            ssh -i ~/.ssh/deploy_key -p "$SSH_PORT" "$SSH_USER@$SSH_HOST" "mkdir -p '$DEPLOY_PATH'"
+            rsync -avz --delete \
+              --exclude='.htaccess' \
+              --exclude='.well-known/acme-challenge' \
+              -e "ssh -i ~/.ssh/deploy_key -p $SSH_PORT" \
+              dist/ "$SSH_USER@$SSH_HOST:$DEPLOY_PATH/"
+          elif [ -n "$SSHPASS" ]; then
+            sudo apt-get update && sudo apt-get install -y sshpass
+            sshpass -e ssh -p "$SSH_PORT" -o StrictHostKeyChecking=accept-new "$SSH_USER@$SSH_HOST" "mkdir -p '$DEPLOY_PATH'"
+            sshpass -e rsync -avz --delete \
+              --exclude='.htaccess' \
+              --exclude='.well-known/acme-challenge' \
+              -e "ssh -p $SSH_PORT -o StrictHostKeyChecking=accept-new" \
+              dist/ "$SSH_USER@$SSH_HOST:$DEPLOY_PATH/"
+          else
+            echo "Error: Set either SSH_PRIVATE_KEY or SSH_PASSWORD in GitHub Secrets."
+            exit 1
+          fi
+
+      - name: Clean up SSH key
+        if: always()
+        run: rm -f ~/.ssh/deploy_key
+

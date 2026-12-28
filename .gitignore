@@ -1,2 +1,4 @@
-dist/.htaccess
+.env
+dist/
 node_modules
+.env

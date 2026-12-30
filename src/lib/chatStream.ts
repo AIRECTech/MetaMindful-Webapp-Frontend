@@ -97,11 +97,25 @@ export async function postChatStream(
     headers.Authorization = `Bearer ${token}`;
   }
 
+  const browserTimezone =
+    typeof Intl !== "undefined"
+      ? Intl.DateTimeFormat().resolvedOptions().timeZone
+      : undefined;
+
+  const requestBody = {
+    ...payload,
+    client: {
+      platform: "web",
+      ...(browserTimezone ? { timezone: browserTimezone } : {}),
+      ...(payload.client || {}),
+    },
+  };
+
   try {
     const response = await fetch(`${baseURL}/threads/chat`, {
       method: "POST",
       headers,
-      body: JSON.stringify(payload),
+      body: JSON.stringify(requestBody),
       signal: controller.signal,
     });
 
